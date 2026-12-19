@@ -1,20 +1,33 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
-  ChevronLeft,
   FileText,
   Moon,
   PanelRight,
+  Pencil,
   Pin,
   Search,
   Settings,
   Sun,
 } from "lucide-react";
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { toast } from "sonner";
 import { AddPageDialog } from "./AddPageDialog";
 import { PageActions } from "./PageActions";
 import { usePages } from "@/hooks/use-pages";
 import { useSettings } from "@/lib/settings";
-import { LOCAL_ACCOUNT_NAME } from "@/lib/publish";
+import {
+  MAX_ACCOUNT_NAME_LENGTH,
+  normalizeAccountName,
+} from "@/lib/publish";
 import { cn } from "@/lib/utils";
 
 interface AppSidebarProps {
@@ -26,9 +39,39 @@ export function AppSidebar({ onCollapse, onNavigate }: AppSidebarProps) {
   const pages = usePages() ?? [];
   const location = useLocation();
   const navigate = useNavigate();
-  const { resolvedTheme, toggleTheme } = useSettings();
+  const { settings, updateSettings, resolvedTheme, toggleTheme } = useSettings();
   const [query, setQuery] = useState("");
+  const [accountDialogOpen, setAccountDialogOpen] = useState(false);
+  const [accountDraft, setAccountDraft] = useState("");
+  const [accountError, setAccountError] = useState<string | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
+  const accountName = normalizeAccountName(settings.accountName);
+  const accountInitial = Array.from(accountName)[0] ?? "ي";
+
+  const openAccountDialog = () => {
+    setAccountDraft(accountName);
+    setAccountError(null);
+    setAccountDialogOpen(true);
+  };
+
+  const handleAccountOpenChange = (open: boolean) => {
+    setAccountDialogOpen(open);
+    if (!open) setAccountError(null);
+  };
+
+  const handleSaveAccount = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const trimmed = accountDraft.replace(/\s+/g, " ").trim();
+    if (!trimmed) {
+      setAccountError("أدخل اسمًا للحساب.");
+      return;
+    }
+    const nextName = normalizeAccountName(trimmed);
+    updateSettings({ accountName: nextName });
+    setAccountDialogOpen(false);
+    setAccountError(null);
+    toast.success("تم تحديث اسم الحساب");
+  };
 
   useEffect(() => {
     const handler = (event: KeyboardEvent) => {
@@ -194,27 +237,84 @@ export function AppSidebar({ onCollapse, onNavigate }: AppSidebarProps) {
       <div className="shrink-0 border-t border-[var(--border)] pt-3">
         <button
           type="button"
-          title="الحساب والإعدادات"
-          onClick={() => {
-            onNavigate?.();
-            navigate("/settings");
-          }}
-          className="flex w-full items-center gap-2.5 rounded-[10px] px-2 py-2 text-right transition-colors hover:bg-[var(--surface)]/70"
+          title="تعديل اسم الحساب"
+          aria-label="تعديل اسم الحساب"
+          onClick={openAccountDialog}
+          className="group flex w-full items-center gap-2.5 rounded-[10px] px-2 py-2 text-right transition-colors hover:bg-[var(--surface)]/70"
         >
           <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft)] text-[12px] font-semibold text-[var(--accent)]">
-            {LOCAL_ACCOUNT_NAME.slice(0, 1)}
+            {accountInitial}
           </span>
           <span className="min-w-0 flex-1">
             <span className="block truncate text-[12.5px] font-semibold text-[var(--ink)]">
-              {LOCAL_ACCOUNT_NAME}
+              {accountName}
             </span>
             <span className="block truncate text-[10.5px] text-[var(--muted)]">
               حساب محلي
             </span>
           </span>
-          <ChevronLeft className="h-3.5 w-3.5 shrink-0 text-[var(--muted)]" />
+          <Pencil className="h-3.5 w-3.5 shrink-0 text-[var(--muted)] opacity-70 transition-opacity group-hover:opacity-100" />
         </button>
       </div>
+
+      <Dialog open={accountDialogOpen} onOpenChange={handleAccountOpenChange}>
+        <DialogContent
+          dir="rtl"
+          className="max-w-[calc(100%-2rem)] gap-0 overflow-hidden rounded-[18px] border-[var(--border)] bg-[var(--surface)] p-0 shadow-[0_24px_70px_rgba(24,25,22,0.18)] sm:max-w-[420px]"
+        >
+          <form onSubmit={handleSaveAccount} className="p-5">
+            <DialogTitle className="text-right text-[17px] font-semibold leading-snug text-[var(--ink)]">
+              تعديل اسم الحساب
+            </DialogTitle>
+            <DialogDescription className="mt-1 text-right text-xs leading-[1.65] text-[var(--muted)]">
+              يظهر هذا الاسم في الشريط الجانبي وعلى روابط المقالات التي تنشرها من الآن.
+            </DialogDescription>
+
+            <div className="mt-4 flex flex-col gap-1.5">
+              <label
+                htmlFor="account-name"
+                className="text-right text-[11px] font-medium text-[var(--muted)]"
+              >
+                اسم الحساب
+              </label>
+              <Input
+                id="account-name"
+                value={accountDraft}
+                onChange={(event) => {
+                  setAccountDraft(event.target.value);
+                  if (accountError) setAccountError(null);
+                }}
+                autoFocus
+                maxLength={MAX_ACCOUNT_NAME_LENGTH}
+                placeholder="أدخل اسم الحساب"
+                className="h-10 border-[var(--border)] bg-[var(--bg-soft)] text-right text-[13px] text-[var(--ink)]"
+              />
+              {accountError && (
+                <p role="alert" className="text-right text-[11px] text-[var(--destructive)]">
+                  {accountError}
+                </p>
+              )}
+            </div>
+
+            <DialogFooter className="mt-5 flex flex-row items-center justify-end gap-2">
+              <DialogClose asChild>
+                <button
+                  type="button"
+                  className="h-9 rounded-[10px] border border-[var(--border)] bg-[var(--surface)] px-4 text-[12.5px] font-medium text-[var(--ink-2)] transition-colors hover:bg-[var(--surface-2)]"
+                >
+                  إلغاء
+                </button>
+              </DialogClose>
+              <button
+                type="submit"
+                className="h-9 rounded-[10px] bg-[var(--ink)] px-4 text-[12.5px] font-semibold text-[var(--bg-soft)] transition-opacity hover:opacity-90"
+              >
+                حفظ الاسم
+              </button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </aside>
   );
 }

@@ -1,4 +1,11 @@
 export const LOCAL_ACCOUNT_NAME = "يوسف";
+export const MAX_ACCOUNT_NAME_LENGTH = 40;
+
+export function normalizeAccountName(raw: unknown): string {
+  if (typeof raw !== "string") return LOCAL_ACCOUNT_NAME;
+  const value = raw.replace(/\s+/g, " ").trim().slice(0, MAX_ACCOUNT_NAME_LENGTH);
+  return value || LOCAL_ACCOUNT_NAME;
+}
 
 export interface PublishableNode {
   type?: string;

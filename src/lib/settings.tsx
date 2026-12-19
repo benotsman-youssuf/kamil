@@ -8,11 +8,16 @@ import {
   type ReactNode,
 } from "react";
 import { DEFAULT_GEMINI_MODEL } from "@/lib/assistant";
+import {
+  LOCAL_ACCOUNT_NAME,
+  normalizeAccountName,
+} from "@/lib/publish";
 
 export type ThemeMode = "light" | "dark" | "system";
 export type ToolbarMode = "fixed" | "floating";
 
 export interface AppSettings {
+  accountName: string;
   theme: ThemeMode;
   toolbarMode: ToolbarMode;
   editorFont: string;
@@ -25,6 +30,7 @@ export interface AppSettings {
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
+  accountName: LOCAL_ACCOUNT_NAME,
   theme: "light",
   toolbarMode: "fixed",
   editorFont: "IBM Plex Sans Arabic",
@@ -94,6 +100,7 @@ function loadSettings(): AppSettings {
           ...(parsed as Partial<AppSettings>),
         };
         merged.geminiModel = DEFAULT_GEMINI_MODEL;
+        merged.accountName = normalizeAccountName(merged.accountName);
         return merged;
       }
     }

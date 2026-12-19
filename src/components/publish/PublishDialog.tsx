@@ -18,12 +18,14 @@ import {
 import { Button } from "@/components/ui/button";
 import { db } from "@/lib/db";
 import {
-  LOCAL_ACCOUNT_NAME,
   buildPublicPath,
+  normalizeAccountName,
   prepareArticleForPublish,
+  slugifyName,
   slugifyTitle,
   type PublishableDoc,
 } from "@/lib/publish";
+import { useSettings } from "@/lib/settings";
 
 interface PublishDialogProps {
   editor: Editor;
@@ -56,6 +58,7 @@ export function PublishDialog({
   pageTitle,
   pageId,
 }: PublishDialogProps) {
+  const { settings } = useSettings();
   const [open, setOpen] = useState(false);
   const [prepared, setPrepared] = useState<PreparedArticle | null>(null);
   const [published, setPublished] = useState<PublishedInfo | null>(null);
@@ -96,8 +99,10 @@ export function PublishDialog({
     }
   };
 
+  const accountName = normalizeAccountName(settings.accountName);
+  const publishedAccountName = slugifyName(accountName);
   const previewPath = prepared
-    ? buildPublicPath(LOCAL_ACCOUNT_NAME, prepared.slug)
+    ? buildPublicPath(publishedAccountName, prepared.slug)
     : "";
   const previewUrl =
     typeof window !== "undefined" && previewPath
@@ -123,7 +128,7 @@ export function PublishDialog({
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
-          name: LOCAL_ACCOUNT_NAME,
+          name: publishedAccountName,
           title: prepared.title,
           content: prepared.content,
         }),
@@ -156,7 +161,7 @@ export function PublishDialog({
         pageId > 0
       ) {
         await db.pages.update(pageId, {
-          publishedName: payload.name ?? LOCAL_ACCOUNT_NAME,
+          publishedName: payload.name ?? publishedAccountName,
           publishedSlug: payload.slug ?? prepared.slug,
           publishedTitle,
           publishedPath: payload.path,
