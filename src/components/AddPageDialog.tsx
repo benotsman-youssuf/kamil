@@ -1,5 +1,4 @@
-import { Button } from "@/components/ui/button";
-
+import { useState } from "react";
 import {
   Dialog,
   DialogClose,
@@ -15,9 +14,7 @@ import { toast } from "sonner";
 import { db } from "@/lib/db";
 import { Plus } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-
-
-import { useState } from "react";
+import { EMPTY_DOC } from "@/lib/content-migration";
 
 export function AddPageDialog() {
   const navigate = useNavigate();
@@ -33,19 +30,19 @@ export function AddPageDialog() {
         const page = await db.pages.add({
           name,
           description: "",
-          content: "",
+          content: JSON.stringify(EMPTY_DOC),
           createdAt: new Date().toISOString(),
           updatedAt: new Date().toISOString(),
         });
         toast.success("تمت إضافة الصفحة بنجاح", {
-          duration: 1000,
+          duration: 1200,
         });
         setOpen(false);
         navigate(`/pages/${page}`);
       }
-    } catch (error) {
+    } catch {
       toast.error("فشل إضافة الصفحة", {
-        duration: 1000,
+        duration: 1200,
       });
     }
   };
@@ -53,19 +50,18 @@ export function AddPageDialog() {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button
-          variant="default"
-          className="flex items-center gap-2 rounded-xl bg-[#2b2b2b] px-4 py-2 text-lg font-medium text-white shadow-md transition-all duration-200 hover:bg-[#2a2a2b] hover:shadow-lg active:scale-95 h-10 w-40"
+        <button
+          type="button"
+          className="flex h-[38px] w-full items-center justify-center gap-2 rounded-[10px] border border-[var(--border)] bg-[var(--surface)] text-[13px] font-semibold text-[var(--ink-2)] transition-colors hover:bg-[var(--surface-2)]"
         >
-          <Plus className="h-9 w-9" />
-          إضافة صفحة
-        </Button>
+          <Plus className="h-[15px] w-[15px]" />
+          <span>صفحة جديدة</span>
+        </button>
       </DialogTrigger>
 
-      {/* Add dir="rtl" here for RTL direction */}
-      <DialogContent className="sm:max-w-[425px]" dir="rtl">
+      <DialogContent className="sm:max-w-[420px]" dir="rtl">
         <form onSubmit={addPage}>
-          <DialogHeader className="flex flex-col items-center">
+          <DialogHeader className="flex flex-col items-end gap-1 text-right">
             <DialogTitle>إضافة صفحة جديدة</DialogTitle>
             <DialogDescription>
               أضف صفحة جديدة إلى مساحة العمل الخاصة بك.
@@ -74,18 +70,35 @@ export function AddPageDialog() {
 
           <div className="grid gap-4 py-4">
             <div className="grid gap-2 text-right">
-              <label htmlFor="name" className="text-sm font-medium">اسم الصفحة</label>
-              <Input id="name" name="name" required className="text-right" placeholder="أدخل اسم الصفحة..." />
+              <label htmlFor="name" className="text-[12.5px] font-medium text-[var(--ink-2)]">
+                اسم الصفحة
+              </label>
+              <Input
+                id="name"
+                name="name"
+                required
+                autoFocus
+                className="h-10 border-[var(--border)] bg-[var(--bg-soft)] text-right"
+                placeholder="أدخل اسم الصفحة..."
+              />
             </div>
           </div>
 
-          <DialogFooter className="mt-4 flex justify-between">
+          <DialogFooter className="mt-2 flex justify-between gap-2">
             <DialogClose asChild>
-              <Button type="button" variant="outline">
+              <button
+                type="button"
+                className="h-9 rounded-[10px] border border-[var(--border)] bg-[var(--surface)] px-4 text-[12.5px] font-medium text-[var(--ink-2)] transition-colors hover:bg-[var(--surface-2)]"
+              >
                 إلغاء
-              </Button>
+              </button>
             </DialogClose>
-            <Button type="submit">إضافة الصفحة</Button>
+            <button
+              type="submit"
+              className="h-9 rounded-[10px] bg-[var(--ink)] px-4 text-[12.5px] font-semibold text-[var(--bg-soft)] transition-opacity hover:opacity-90"
+            >
+              إضافة الصفحة
+            </button>
           </DialogFooter>
         </form>
       </DialogContent>

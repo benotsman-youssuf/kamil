@@ -17,7 +17,7 @@
 
 - React 
 - Tailwind CSS
-- PlateJS (محرر النصوص)
+- Tiptap (محرر النصوص)
 - Indexed DB
 
 

@@ -1,8 +1,33 @@
+import { spawn } from "node:child_process";
 import path from "path";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { VitePWA } from "vite-plugin-pwa";
-import { defineConfig, loadEnv } from "vite";
+import { defineConfig, loadEnv, type Plugin } from "vite";
+
+
+function bunApiDevPlugin(): Plugin {
+  return {
+    name: "kamil-bun-api",
+    configureServer(server) {
+      const child = spawn("bun", ["--watch", "server.ts"], {
+        cwd: process.cwd(),
+        env: { ...process.env, PORT: "3000" },
+        stdio: ["ignore", "inherit", "inherit"],
+      });
+      const stop = () => {
+        if (!child.killed) child.kill();
+      };
+      server.httpServer?.once("close", stop);
+      process.once("exit", stop);
+      child.on("exit", (code) => {
+        if (code && code !== 0) {
+          server.config.logger.error(`[bun-api] exited with code ${code}`);
+        }
+      });
+    },
+  };
+}
 
 export default defineConfig(({ mode }) => {
   // Load env file based on `mode` in the current working directory.
@@ -18,7 +43,16 @@ export default defineConfig(({ mode }) => {
     define: {
       __APP_ENV__: JSON.stringify(env.VITE_DATA_URL),
     },
+    server: {
+      proxy: {
+        "/api": {
+          target: "http://127.0.0.1:3000",
+          changeOrigin: false,
+        },
+      },
+    },
     plugins: [
+      bunApiDevPlugin(),
       react(),
       tailwindcss(),
       VitePWA({

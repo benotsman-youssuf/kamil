@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: kamil
+    runtime: node
+    plan: free
+    branch: master
+    buildCommand: bun install --frozen-lockfile && bun run build
+    startCommand: bun run start
+    healthCheckPath: /
+    autoDeployTrigger: commit
+    envVars:
+      - key: BUN_VERSION
+        value: 1.4.4
+      - key: NODE_ENV
+        value: production

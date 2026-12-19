@@ -1,18 +1,16 @@
-'use client';
+"use client";
 
-import * as React from 'react';
-import type { Alignment } from '@platejs/basic-styles';
-import type { DropdownMenuProps } from '@radix-ui/react-dropdown-menu';
-
-import { TextAlignPlugin } from '@platejs/basic-styles/react';
+import * as React from "react";
+import type { Editor } from "@tiptap/core";
+import type { DropdownMenuProps } from "@radix-ui/react-dropdown-menu";
+import { useEditorState } from "@tiptap/react";
 import {
   AlignCenterIcon,
   AlignJustifyIcon,
   AlignLeftIcon,
   AlignRightIcon,
-} from 'lucide-react';
-
-import { useEditorPlugin, useSelectionFragmentProp } from 'platejs/react';
+  ChevronDown,
+} from "lucide-react";
 
 import {
   DropdownMenu,
@@ -20,60 +18,82 @@ import {
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
+} from "@/components/ui/dropdown-menu";
 
-import { ToolbarButton } from './toolbar';
+type Alignment = "left" | "center" | "right" | "justify";
 
-const items = [
-  { icon: AlignLeftIcon, value: 'left' },
-  { icon: AlignCenterIcon, value: 'center' },
-  { icon: AlignRightIcon, value: 'right' },
-  { icon: AlignJustifyIcon, value: 'justify' },
+const items: {
+  icon: React.ComponentType<{ className?: string }>;
+  value: Alignment;
+  label: string;
+}[] = [
+  { icon: AlignRightIcon, value: "right", label: "محاذاة لليمين" },
+  { icon: AlignCenterIcon, value: "center", label: "توسيط" },
+  { icon: AlignLeftIcon, value: "left", label: "محاذاة لليسار" },
+  { icon: AlignJustifyIcon, value: "justify", label: "ضبط" },
 ];
 
-export function AlignToolbarButton(props: DropdownMenuProps) {
-  const { editor, tf } = useEditorPlugin(TextAlignPlugin);
-  const value =
-    useSelectionFragmentProp({
-      defaultValue: 'right',
-      getProp: (node) => node.align,
-    }) ?? 'right';
-
+export function AlignToolbarButton({
+  editor,
+  ...props
+}: DropdownMenuProps & { editor: Editor }) {
   const [open, setOpen] = React.useState(false);
+  const value = useEditorState({
+    editor,
+    selector: ({ editor: currentEditor }) => {
+      for (const item of items) {
+        if (currentEditor.isActive({ textAlign: item.value })) {
+          return item.value;
+        }
+      }
+      const paragraphAlign = currentEditor.getAttributes("paragraph")
+        .textAlign as Alignment | undefined;
+      if (paragraphAlign) return paragraphAlign;
+      const headingAlign = currentEditor.getAttributes("heading")
+        .textAlign as Alignment | undefined;
+      if (headingAlign) return headingAlign;
+      return "right" as Alignment;
+    },
+  });
+
   const IconValue =
-    items.find((item) => item.value === value)?.icon ?? AlignLeftIcon;
+    items.find((item) => item.value === value)?.icon ?? AlignRightIcon;
 
   return (
     <DropdownMenu open={open} onOpenChange={setOpen} modal={false} {...props}>
       <DropdownMenuTrigger asChild>
-        <ToolbarButton
-          pressed={open}
-          tooltip="Align"
-          isDropdown
-          className="p-2 hover:bg-[#2e2e30] rounded-md transition-colors"
+        <button
+          type="button"
+          title="المحاذاة"
+          className="flex h-8 items-center gap-1 rounded-lg px-2 text-[var(--ink-2)] transition-colors hover:bg-[var(--surface-2)]"
         >
-          <IconValue className="w-4 h-4 text-white" />
-        </ToolbarButton>
+          <IconValue className="h-4 w-4" />
+          <ChevronDown className="h-3 w-3 text-[var(--muted)]" />
+        </button>
       </DropdownMenuTrigger>
 
       <DropdownMenuContent
-        className="min-w-8 bg-[#262628] text-gray-100 rounded-md shadow-lg border border-gray-700"
+        className="min-w-10 rounded-lg border-[var(--border)] bg-[var(--surface)] p-1"
         align="start"
       >
         <DropdownMenuRadioGroup
           value={value}
-          onValueChange={(value) => {
-            tf.textAlign.setNodes(value as Alignment);
-            editor.tf.focus();
+          onValueChange={(nextValue) => {
+            editor
+              .chain()
+              .focus()
+              .setTextAlign(nextValue as Alignment)
+              .run();
           }}
         >
-          {items.map(({ icon: Icon, value: itemValue }) => (
+          {items.map(({ icon: Icon, value: itemValue, label }) => (
             <DropdownMenuRadioItem
               key={itemValue}
               value={itemValue}
-              className="flex items-center gap-2 px-2 py-1.5 cursor-pointer rounded-sm transition-colors hover:bg-[#2e2e30] data-[state=checked]:bg-[#3a3a3d]"
+              title={label}
+              className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-[var(--ink-2)]"
             >
-              <Icon className="w-4 h-4 text-white" />
+              <Icon className="h-4 w-4" />
             </DropdownMenuRadioItem>
           ))}
         </DropdownMenuRadioGroup>

@@ -1,28 +1,41 @@
-import { Plate } from "@platejs/core/react";
-import { FixedToolbar } from "@/components/ui/fixed-toolbar";
+import type { Editor } from "@tiptap/core";
+import { BubbleMenu } from "@tiptap/react/menus";
 import { EditorToolbar } from "./EditorToolbar";
 import { EditorContent } from "./EditorContent";
+import { useSettings } from "@/lib/settings";
 
 interface EditorLayoutProps {
   className?: string;
-  editor: any;
-  onChange?: (value: any[]) => void;
+  editor: Editor;
 }
 
-export function EditorLayout({
-  className = "",
-  editor,
-  onChange,
-}: EditorLayoutProps) {
+export function EditorLayout({ className = "", editor }: EditorLayoutProps) {
+  const { settings } = useSettings();
+  const isFloating = settings.toolbarMode === "floating";
 
   return (
-    <div className={`${className}`}>
-      <Plate editor={editor} onChange={({ value }) => onChange?.(value)}>
-        <FixedToolbar className="w-fit max-w-[calc(100%-2rem)] mx-auto rounded-xl bg-[#2b2b2b] shadow-[0_4px_14px_rgba(0,0,0,0.25)] backdrop-blur-lg py-1 px-2 ">
-          <EditorToolbar className="gap-1 flex-nowrap" editor={editor} />
-        </FixedToolbar>
-        <EditorContent />
-      </Plate>
+    <div className={`flex w-full flex-col items-center gap-[18px] ${className}`}>
+      {!isFloating && <EditorToolbar editor={editor} />}
+
+      {isFloating && (
+        <BubbleMenu
+          editor={editor}
+          options={{
+            placement: "top",
+            offset: 8,
+          }}
+          className="z-50"
+          shouldShow={({ editor: currentEditor, view, state, from, to }) => {
+            if (!view.hasFocus() || !currentEditor.isEditable) return false;
+            if (state.selection.empty) return false;
+            return state.doc.textBetween(from, to).trim().length > 0;
+          }}
+        >
+          <EditorToolbar editor={editor} />
+        </BubbleMenu>
+      )}
+
+      <EditorContent editor={editor} />
     </div>
   );
 }

@@ -1,164 +1,122 @@
 "use client";
 
 import * as React from "react";
-
-import type { TElement } from "platejs";
-
-import { toUnitLess } from "@platejs/basic-styles";
-import { FontSizePlugin } from "@platejs/basic-styles/react";
+import type { Editor } from "@tiptap/core";
+import { useEditorState } from "@tiptap/react";
 import { Minus, Plus } from "lucide-react";
-import { KEYS } from "platejs";
-import { useEditorPlugin, useEditorSelector } from "platejs/react";
-
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
-import { cn } from "@/lib/utils";
 
 const DEFAULT_FONT_SIZE = "21";
 
-const FONT_SIZE_MAP = {
-  h1: "36",
-  h2: "24",
-  h3: "20",
-} as const;
+const FONT_SIZE_MAP: Record<number, string> = {
+  1: "36",
+  2: "24",
+  3: "20",
+};
 
-export function FontSizeToolbarButton() {
+export function FontSizeToolbarButton({ editor }: { editor: Editor }) {
   const [inputValue, setInputValue] = React.useState(DEFAULT_FONT_SIZE);
   const [isFocused, setIsFocused] = React.useState(false);
-  const { tf } = useEditorPlugin(FontSizePlugin);
 
-  const cursorFontSize = useEditorSelector((editor) => {
-    const fontSize = editor.api.marks()?.[KEYS.fontSize];
-
-    if (fontSize) {
-      return toUnitLess(fontSize as string);
-    }
-
-    const [block] = editor.api.block<TElement>() || [];
-
-    if (!block?.type) return DEFAULT_FONT_SIZE;
-
-    return block.type in FONT_SIZE_MAP
-      ? FONT_SIZE_MAP[block.type as keyof typeof FONT_SIZE_MAP]
-      : DEFAULT_FONT_SIZE;
-  }, []);
-
-  const handleInputChange = () => {
-    const newSize = toUnitLess(inputValue);
-
-    if (Number.parseInt(newSize) < 1 || Number.parseInt(newSize) > 100) {
-      // editor.tf.focus();
-      return;
-    }
-    if (newSize !== toUnitLess(cursorFontSize)) {
-      tf.fontSize.addMark(`${newSize}px`);
-    }
-
-    // editor.tf.focus();
-  };
-
-  const handleFontSizeChange = (delta: number) => {
-    const currentSize = Number(displayValue);
-    let newSize = currentSize + delta;
-
-    // Clamp between reasonable bounds
-    newSize = Math.max(8, Math.min(100, newSize));
-
-    tf.fontSize.addMark(`${newSize}px`);
-    console.log("newSize", newSize);
-    console.log("cursorFontSize", cursorFontSize);
-    console.log("delta", delta);
-    
-  };
+  const cursorFontSize = useEditorState({
+    editor,
+    selector: ({ editor: currentEditor }) => {
+      const fontSize = currentEditor.getAttributes("textStyle")
+        .fontSize as string | undefined;
+      if (fontSize) {
+        const parsed = Number.parseInt(fontSize, 10);
+        if (!Number.isNaN(parsed)) return String(parsed);
+      }
+      const heading = currentEditor.getAttributes("heading") as {
+        level?: number;
+      };
+      if (
+        currentEditor.isActive("heading") &&
+        heading.level &&
+        FONT_SIZE_MAP[heading.level]
+      ) {
+        return FONT_SIZE_MAP[heading.level];
+      }
+      return DEFAULT_FONT_SIZE;
+    },
+  });
 
   const displayValue = isFocused ? inputValue : cursorFontSize;
 
+  const applyFontSize = (size: number) => {
+    const clamped = Math.max(8, Math.min(100, size));
+    editor.chain().focus().setFontSize(`${clamped}px`).run();
+  };
+
+  const handleInputChange = () => {
+    const newSize = Number.parseInt(inputValue, 10);
+    if (Number.isNaN(newSize) || newSize < 8 || newSize > 100) return;
+    if (String(newSize) !== cursorFontSize) {
+      applyFontSize(newSize);
+    }
+  };
+
+  const handleFontSizeChange = (delta: number) => {
+    const currentSize = Number.parseInt(displayValue, 10);
+    const baseSize = Number.isNaN(currentSize) ? 21 : currentSize;
+    applyFontSize(baseSize + delta);
+  };
+
   return (
-    <div className="flex items-center">
-      {/* Decrease button */}
+    <div dir="ltr" className="flex items-center gap-0.5">
       <button
-        onClick={() => {
-          handleFontSizeChange(-1);
-        }}
-        className={cn(
-          "p-1.5 rounded-md hover:bg-[#3a3a3d] active:bg-[#454548]",
-          "transition-all duration-150 ease-out group",
-          "disabled:opacity-50 disabled:cursor-not-allowed"
-        )}
+        type="button"
+        title="تصغير الخط"
+        onClick={() => handleFontSizeChange(-1)}
         disabled={Number(displayValue) <= 8}
-        title="Decrease font size"
+        className="flex h-8 w-7 items-center justify-center rounded-lg text-[var(--muted)] transition-colors hover:bg-[var(--surface-2)] disabled:opacity-40"
       >
-        <Minus className="w-4 h-4 text-gray-300 group-hover:text-white" />
+        <Minus className="h-3.5 w-3.5" />
       </button>
-
-      {/* Font size input */}
-      <Popover open={isFocused} modal={false}>
-        <PopoverTrigger asChild>
-          <input
-            className={cn(
-              "w-9 h-7 mx-1 px-1 text-center text-sm",
-              "text-gray-300 hover:text-white hover:bg-[#3a3a3d] rounded-md",
-              "transition-all duration-150 ease-out border-none outline-none",
-              "focus:bg-[#3a3a3d] focus:text-white selection:bg-blue-500/30",
-              "bg-transparent cursor-pointer"
-            )}
-            value={displayValue}
-            onBlur={() => {
-              setIsFocused(false);
-              handleInputChange();
-            }}
-            onChange={(e) => setInputValue(e.target.value)}
-            onFocus={() => {
-              setIsFocused(true);
-              setInputValue(toUnitLess(cursorFontSize));
-            }}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                e.preventDefault();
-                handleInputChange();
-                setIsFocused(false);
-              }
-              if (e.key === "Escape") {
-                setIsFocused(false);
-                //  editor.tf.focus();
-              }
-              if (e.key === "ArrowUp") {
-                e.preventDefault();
-                handleFontSizeChange(1);
-              }
-              if (e.key === "ArrowDown") {
-                e.preventDefault();
-                handleFontSizeChange(-1);
-              }
-            }}
-            data-plate-focus="true"
-            type="text"
-            title="Font size"
-          />
-        </PopoverTrigger>
-        <PopoverContent
-          className="w-auto px-2 py-1 bg-[#2b2b2b] border-[#38383a] text-xs text-gray-400"
-          onOpenAutoFocus={(e) => e.preventDefault()}
-        >
-          Type size or use ↑↓ arrows
-        </PopoverContent>
-      </Popover>
-
-      {/* Increase button */}
+      <input
+        type="text"
+        inputMode="numeric"
+        title="حجم الخط"
+        value={displayValue}
+        onFocus={() => {
+          setIsFocused(true);
+          setInputValue(cursorFontSize);
+        }}
+        onBlur={() => {
+          setIsFocused(false);
+          handleInputChange();
+        }}
+        onChange={(event) => {
+          setInputValue(event.target.value);
+          setIsFocused(true);
+        }}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") {
+            event.preventDefault();
+            handleInputChange();
+            setIsFocused(false);
+          }
+          if (event.key === "Escape") {
+            setIsFocused(false);
+          }
+          if (event.key === "ArrowUp") {
+            event.preventDefault();
+            handleFontSizeChange(1);
+          }
+          if (event.key === "ArrowDown") {
+            event.preventDefault();
+            handleFontSizeChange(-1);
+          }
+        }}
+        className="h-8 w-7 rounded-md bg-transparent text-center text-[12.5px] font-medium text-[var(--ink)] outline-none focus:bg-[var(--surface-2)]"
+      />
       <button
+        type="button"
+        title="تكبير الخط"
         onClick={() => handleFontSizeChange(1)}
-        className={cn(
-          "p-1.5 rounded-md hover:bg-[#3a3a3d] active:bg-[#454548]",
-          "transition-all duration-150 ease-out group",
-          "disabled:opacity-50 disabled:cursor-not-allowed"
-        )}
         disabled={Number(displayValue) >= 100}
-        title="Increase font size"
+        className="flex h-8 w-7 items-center justify-center rounded-lg text-[var(--muted)] transition-colors hover:bg-[var(--surface-2)] disabled:opacity-40"
       >
-        <Plus className="w-4 h-4 text-gray-300 group-hover:text-white" />
+        <Plus className="h-3.5 w-3.5" />
       </button>
     </div>
   );

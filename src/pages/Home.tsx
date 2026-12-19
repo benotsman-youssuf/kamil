@@ -1,50 +1,119 @@
-"use client";
-
-import { useState, useRef, useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { motion } from "framer-motion";
-import { Github } from "lucide-react";
-import chrome from "@/assets/chrome-logo.svg";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Highlighter } from "@/components/magicui/highlighter";
-import { ShimmerButton } from "@/components/magicui/shimmer-button";
-import { AnimatedGridPattern } from "@/components/magicui/animated-grid-pattern";
-
+import { Card } from "@/components/ui/card";
 import { db } from "@/lib/db";
-import { cn } from "@/lib/utils";
+import { EMPTY_DOC } from "@/lib/content-migration";
+
+const FEATURES = [
+  {
+    id: "verses",
+    title: "أدرج الآيات بسرعة",
+    description:
+      "اكتب / داخل النص، وابحث بأي كلمة من الآية، ثم اختر النتيجة لتظهر منسّقة مع مرجعها.",
+    video: "/demos/verses",
+    poster: "/demos/verses-poster.jpg",
+    alt: "إدراج آية قرآنية داخل المحرر عبر البحث بالشرطة المائلة",
+  },
+  {
+    id: "publish",
+    title: "انشر مقالك للقراءة",
+    description:
+      "حوّل مقالك إلى صفحة قراءة عامة هادئة على رابط باسمك، مع فهرس محتويات وآيات منسّقة.",
+    video: "/demos/publish",
+    poster: "/demos/publish-poster.jpg",
+    alt: "نشر المقال من المحرر وفتح صفحة القراءة العامة",
+  },
+  {
+    id: "autosave",
+    title: "يعمل دون اتصال",
+    description:
+      "حفظ تلقائي فوري على جهازك، مع تصدير PDF وHTML وMarkdown وJSON.",
+    video: "/demos/autosave",
+    poster: "/demos/autosave-poster.jpg",
+    alt: "الكتابة في المحرر مع حفظ تلقائي على الجهاز",
+  },
+];
+
+
+function FeatureVideo({
+  video,
+  poster,
+  alt,
+}: {
+  video: string;
+  poster: string;
+  alt: string;
+}) {
+  const videoRef = useRef<HTMLVideoElement>(null);
+
+  useEffect(() => {
+    const element = videoRef.current;
+    if (!element) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            void element.play().catch(() => undefined);
+          } else {
+            element.pause();
+          }
+        }
+      },
+      { threshold: 0.25 }
+    );
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+
+  return (
+    <video
+      ref={videoRef}
+      className="block aspect-[1024/592] w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.015]"
+      autoPlay
+      loop
+      muted
+      playsInline
+      preload="metadata"
+      poster={poster}
+      aria-label={alt}
+    >
+      <source src={`${video}.webm`} type="video/webm" />
+      <source src={`${video}.mp4`} type="video/mp4" />
+    </video>
+  );
+}
 
 export function Home() {
   const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
-  const [showHighlight, setShowHighlight] = useState(false);
-  const headingRef = useRef<HTMLHeadingElement | null>(null);
-
-  useEffect(() => {
-    const timeout = setTimeout(() => setShowHighlight(true), 100);
-    return () => clearTimeout(timeout);
-  }, []);
+  const [error, setError] = useState<string | null>(null);
 
   const handleStart = async () => {
+    if (loading) return;
     setLoading(true);
+    setError(null);
     try {
       const page = await db.pages.get(1);
-
       if (!page) {
+        const now = new Date().toISOString();
         await db.pages.add({
           id: 1,
           name: "مرحباً بك",
-          content: JSON.stringify([]),
+          content: JSON.stringify(EMPTY_DOC),
           description: "دليل البداية السريعة",
-          createdAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString(),
+          createdAt: now,
+          updatedAt: now,
         });
       }
-
-      navigate(`/pages/1`);
-    } catch (error) {
-      console.error("Error creating page:", error);
-      alert("حدث خطأ أثناء تحميل الصفحة، حاول مرة أخرى.");
+      navigate("/pages/1");
+    } catch (err) {
+      console.error("Error opening page:", err);
+      setError("حدث خطأ أثناء فتح المحرر، حاول مرة أخرى.");
     } finally {
       setLoading(false);
     }
@@ -52,199 +121,197 @@ export function Home() {
 
   return (
     <div
-      className="relative min-h-screen bg-gradient-to-br from-[#fafafa] via-[#fdfdfd] to-[#f8f8f8] text-gray-900 font-['Rubik'] flex flex-col overflow-hidden"
       dir="rtl"
-      style={{ fontFamily: "Alexandria" }}
+      className="min-h-screen overflow-x-hidden bg-background text-foreground"
     >
-      {/* Background Pattern */}
-      <AnimatedGridPattern
-        numSquares={80}
-        maxOpacity={0.3}
-        duration={3}
-        repeatDelay={1}
-        className={cn(
-          "absolute inset-0 z-0",
-          "[mask-image:radial-gradient(900px_circle_at_center,white,transparent)]",
-          "skew-y-12 pointer-events-none"
-        )}
-      />
-
-      {/* Header */}
-      <header className="w-full flex flex-col items-center py-7 gap-3">
-        <div className="flex items-center gap-4">
-          <img
-            src="/logo.png"
-            alt="شعار التطبيق"
-            className="h-16 w-16 rounded-md bg-white shadow"
-            draggable={false}
-          />
-          <span
-            className="text-3xl font-extrabold tracking-tight"
-            style={{ fontFamily: "Alexandria" }}
-          >
-            كمّل
-          </span>
-        </div>
-      </header>
-
-      {/* Hero Section */}
-      <main className="flex-1 flex flex-col items-center justify-center px-6 sm:px-12 py-20 sm:py-32">
-        <div className="max-w-4xl mx-auto text-center">
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6 }}
-            className="mb-8 font-bold"
-          >
-            <Badge
-              asChild
-              variant="outline"
-              className="group mb-3 cursor-pointer rounded-full border-2 border-white/40 bg-white/60 px-4 py-2 text-base font-medium text-gray-900 shadow-sm backdrop-blur-md transition-all hover:bg-white/80 hover:shadow-md"
-            >
-              <a
-                href="https://cdn.jsdelivr.net/gh/benotsman-youssuf/quranJson@main/extention.crx"
-                download="kamil-extension.crx"
-                className="flex items-center gap-2"
-              >
-                <img
-                  src={chrome}
-                  alt="Chrome Extension"
-                  className="h-5 w-5 transition-transform group-hover:scale-110"
-                />
-                <span>إضافة المتصفح</span>
-              </a>
-            </Badge>
-          </motion.div>
-
-          {/* Main Heading */}
-          <motion.h1
-            className="text-4xl sm:text-5xl md:text-6xl font-light leading-tight mb-8 text-gray-900"
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6, delay: 0.1 }}
-          >
-            <span style={{ position: "relative", display: "inline-block" }}>
-              أورد{" "}
-              <Highlighter action="underline" color="#FFD1DC">
-                آياتك
-              </Highlighter>{" "}
-              مع محرر
-            </span>
-          </motion.h1>
-
-          {/* Highlighted Title */}
-          <div>
-            {showHighlight ? (
-              <Highlighter action="highlight" color="#87CEFA">
-                <motion.h1
-                  ref={headingRef}
-                  className="text-4xl sm:text-5xl md:text-6xl font-light leading-tight text-gray-900"
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.6, delay: 0.1 }}
-                >
-                  كمّل
-                </motion.h1>
-              </Highlighter>
-            ) : (
-              <motion.h1
-                ref={headingRef}
-                className="text-4xl sm:text-5xl md:text-6xl font-light leading-tight text-gray-900"
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.6, delay: 0.1 }}
-                style={{ visibility: "hidden" }}
-              >
-                كمّل
-              </motion.h1>
-            )}
-          </div>
-
-          {/* Subtitle */}
-          <motion.p
-            className="text-lg sm:text-xl text-gray-600 max-w-2xl mx-auto leading-relaxed mb-12 mt-2"
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.2, duration: 0.6 }}
-          >
-            لا تتكبد عناء التنقل بين التطبيقات لنقل آية
-          </motion.p>
-
-          {/* Buttons */}
-          <motion.div
-            className="flex flex-col sm:flex-row gap-4 justify-center items-center mb-20"
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.3, duration: 0.6 }}
-          >
-            <ShimmerButton
-              onClick={handleStart}
-              disabled={loading}
-              className="hover:scale-105 active:scale-95 transition-transform duration-200"
-            >
-              {loading ? "يتم التحميل..." : "ابدأ الكتابة"}
-            </ShimmerButton>
-            <Button
-              variant="outline"
-              size="lg"
-              className="border-gray-300 hover:border-gray-400 transition-colors flex items-center gap-2"
-            >
-              <a
-                href="https://github.com/benotsman-youssuf/kamil"
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                ساهم في المشروع
-              </a>
-              <Github className="h-6 w-6" />
-            </Button>
-          </motion.div>
-
-          {/* Screenshot */}
-          <motion.div
-            className="max-w-5xl mx-auto"
-            initial={{ opacity: 0, y: 40 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.5, duration: 0.8 }}
-          >
-            <div className="relative hover:scale-[1.02] transition-transform duration-300">
-              <div className="absolute -inset-4 bg-gradient-to-r from-indigo-200/40 to-pink-200/40 rounded-2xl blur-2xl opacity-40" />
-              <img
-                src="/image.png"
-                alt="لقطة شاشة من واجهة كمل"
-                className="relative w-full h-full rounded-xl shadow-lg border border-gray-200"
-                loading="lazy"
-                draggable={false}
-              />
-            </div>
-          </motion.div>
-        </div>
-      </main>
-
-      {/* Footer */}
-      <footer className="border-t border-gray-100 py-8 px-6 sm:px-12">
-        <div className="max-w-6xl mx-auto flex flex-col sm:flex-row justify-between items-center gap-4 text-sm text-gray-500">
-          <div className="flex items-center">
+      <header className="sticky top-0 z-40 border-b border-border bg-background/85 backdrop-blur">
+        <nav className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between px-5 sm:px-8">
+          <a href="#" className="flex items-center gap-2.5" aria-label="كمّل">
             <img
               src="/logo.png"
-              alt="كمل"
-              className="h-5 w-auto opacity-60"
+              alt=""
+              className="h-7 w-7 rounded-[7px] object-cover"
               draggable={false}
             />
-          </div>
-          <div className="flex items-center gap-6">
-            <a href="#" className="relative group">
-              <span className="group-hover:underline decoration-2 decoration-gray-400 transition-all">
-                الشروط والأحكام
-              </span>
+            <span className="font-display text-[19px] font-bold leading-none">
+              كمّل
+            </span>
+          </a>
+
+          <div className="hidden items-center gap-7 text-[13.5px] font-medium text-muted-foreground md:flex">
+            <a href="#features" className="transition-colors hover:text-foreground">
+              المميزات
             </a>
-            <a href="#" className="relative group">
-              <span className="group-hover:underline decoration-2 decoration-gray-400 transition-all">
-                سياسة الخصوصية
-              </span>
+            <a href="#how" className="transition-colors hover:text-foreground">
+              كيف يعمل
+            </a>
+            <a href="#start" className="transition-colors hover:text-foreground">
+              ابدأ الكتابة
             </a>
           </div>
-          <p>© 2024 كمل. جميع الحقوق محفوظة.</p>
+
+          <Button
+            type="button"
+            onClick={handleStart}
+            disabled={loading}
+            className="h-9 rounded-lg px-4 text-[13px]"
+          >
+            {loading ? "جارٍ الفتح…" : "ابدأ الكتابة"}
+          </Button>
+        </nav>
+      </header>
+
+      <main>
+        <section className="mx-auto flex w-full max-w-4xl flex-col items-center px-5 pb-12 pt-20 text-center sm:px-8 sm:pb-16 sm:pt-28">
+          <h1 className="font-display text-[38px] font-bold leading-[1.32] tracking-[-0.02em] text-foreground sm:text-[54px] lg:text-[60px]">
+            <span className="block">اكتب بتركيز.</span>
+            <span className="block">وأدرج آية في لحظة.</span>
+          </h1>
+
+          <p className="mt-5 max-w-[590px] text-[15px] leading-[1.9] text-muted-foreground sm:text-[17px]">
+            محرر عربي بسيط للكتابة والآيات القرآنية. اكتب /، أو اسأل مساعد
+            القرآن، وأكمل نصك — ثم انشره على صفحة قراءة أنيقة، مع حفظ محلي
+            وتصدير.
+          </p>
+
+          <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+            <Button
+              type="button"
+              size="lg"
+              onClick={handleStart}
+              disabled={loading}
+              className="h-11 rounded-lg px-6 text-[14.5px]"
+            >
+              {loading ? "جارٍ الفتح…" : "ابدأ الكتابة الآن"}
+            </Button>
+            <Button
+              asChild
+              variant="outline"
+              size="lg"
+              className="h-11 rounded-lg border-border px-6 text-[14.5px]"
+            >
+              <a href="#features">اكتشف المميزات</a>
+            </Button>
+          </div>
+
+          {error && (
+            <p role="alert" className="mt-4 text-xs text-destructive">
+              {error}
+            </p>
+          )}
+
+        </section>
+
+        <section
+          id="how"
+          className="mx-auto w-full max-w-6xl px-5 pb-20 sm:px-8 sm:pb-24"
+        >
+          <Card className="gap-0 overflow-hidden rounded-xl border-border bg-card p-0 shadow-sm">
+            <picture>
+              <source srcSet="/landing-app.webp" type="image/webp" />
+              <img
+                src="/landing-app.png"
+                alt="لقطة من محرر كمّل تعرض مقالاً عربياً مع آيات قرآنية منسّقة"
+                width={1280}
+                height={800}
+                className="block h-auto w-full"
+                draggable={false}
+              />
+            </picture>
+          </Card>
+        </section>
+
+        <section id="features" className="border-y border-border bg-muted/30">
+          <div className="mx-auto flex w-full max-w-7xl flex-col px-5 py-20 sm:px-8 sm:py-28">
+            <div className="mx-auto max-w-2xl text-center">
+              <h2 className="font-display text-[30px] font-bold leading-snug text-foreground sm:text-[38px]">
+                أدوات قليلة، تجربة كتابة كاملة.
+              </h2>
+              <p className="mt-3 text-[14.5px] leading-[1.85] text-muted-foreground sm:text-[16px]">
+                كل ما تحتاجه لتكتب نصاً عربياً متقناً، دون زحام أو تعقيد.
+              </p>
+            </div>
+
+            <div className="mt-16 flex flex-col gap-20 sm:mt-24 sm:gap-28">
+              {FEATURES.map((feature, index) => {
+                const mediaFirst = index % 2 === 1;
+                return (
+                  <div
+                    key={feature.id}
+                    className="grid items-center gap-8 md:grid-cols-5 md:gap-16"
+                  >
+                    <div
+                      className={`max-w-md md:col-span-2 ${
+                        mediaFirst ? "md:order-2" : ""
+                      }`}
+                    >
+                      <h3 className="font-display text-[24px] font-bold leading-snug text-foreground sm:text-[28px]">
+                        {feature.title}
+                      </h3>
+                      <p className="mt-3 text-[15px] leading-[1.9] text-muted-foreground sm:text-[16px]">
+                        {feature.description}
+                      </p>
+                    </div>
+
+                    <div
+                      className={`group overflow-hidden rounded-xl border border-border bg-card shadow-sm md:col-span-3 ${
+                        mediaFirst ? "md:order-1" : ""
+                      }`}
+                    >
+                      <FeatureVideo
+                        video={feature.video}
+                        poster={feature.poster}
+                        alt={feature.alt}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+
+        <section
+          id="start"
+          className="mx-auto flex w-full max-w-6xl flex-col items-center px-5 py-20 text-center sm:px-8 sm:py-28"
+        >
+          <h2 className="font-display text-[30px] font-bold leading-snug text-foreground sm:text-[38px]">
+            ابدأ صفحتك الأولى الآن.
+          </h2>
+          <Button
+            type="button"
+            size="lg"
+            onClick={handleStart}
+            disabled={loading}
+            className="mt-8 h-11 rounded-lg px-6 text-[14.5px]"
+          >
+            {loading ? "جارٍ الفتح…" : "ابدأ الكتابة"}
+          </Button>
+        </section>
+      </main>
+
+      <footer className="border-t border-border">
+        <div className="mx-auto flex w-full max-w-6xl flex-col items-center justify-between gap-4 px-5 py-6 text-xs text-muted-foreground sm:flex-row sm:px-8">
+          <span className="font-display text-[15px] font-bold text-foreground">
+            كمّل
+          </span>
+          <div className="flex items-center gap-5">
+            <a href="#features" className="transition-colors hover:text-foreground">
+              المميزات
+            </a>
+            <a href="#how" className="transition-colors hover:text-foreground">
+              كيف يعمل
+            </a>
+            <a
+              href="https://github.com/benotsman-youssuf/kamil"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="transition-colors hover:text-foreground"
+            >
+              GitHub
+            </a>
+          </div>
+          <p>© 2026 كمّل · جميع الحقوق محفوظة</p>
         </div>
       </footer>
     </div>

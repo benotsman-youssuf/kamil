@@ -1,30 +1,15 @@
-import { Editor } from "@/components/ui/editor";
-import { EditorContainer } from "@/components/ui/editor";
-import { cn } from "@/lib/utils";
+import type { Editor } from "@tiptap/core";
+import { EditorContent as TiptapEditorContent } from "@tiptap/react";
 
 interface EditorContentProps {
-  placeholder?: string;
+  editor: Editor;
   className?: string;
 }
 
-export function EditorContent({
-  placeholder = "اكتب  /  ﻹدراج آية",
-  className = "",
-}: EditorContentProps) {
-    return (
-    <div className={cn("prose max-w-none focus:outline-none flex", className)}>
-      <EditorContainer >
-        <Editor
-          placeholder={placeholder}
-          className="h-[calc(100dvh-5.1rem)] p-6 focus:outline-none text-gray-800 "
-          style={{
-            lineHeight: "1.6",
-            fontSize: "1.3rem",
-            direction: "rtl",
-            textAlign: "right",
-          }}
-        />
-      </EditorContainer>
+export function EditorContent({ editor, className = "" }: EditorContentProps) {
+  return (
+    <div className={`w-full ${className}`}>
+      <TiptapEditorContent editor={editor} />
     </div>
   );
 }
