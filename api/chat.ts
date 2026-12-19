@@ -25,6 +25,158 @@ const MAX_BODY_BYTES = 2 * 1024 * 1024;
 const MAX_HISTORY_MESSAGES = 12;
 const MAX_STEPS = 10;
 
+type AssistantErrorKind =
+  | "invalid_api_key"
+  | "rate_limited"
+  | "model_unavailable"
+  | "timeout"
+  | "network"
+  | "upstream_error";
+
+interface AssistantErrorDetails {
+  name: string;
+  statusCode?: number;
+  responseBody: string;
+  message: string;
+}
+
+function redactSecrets(value: string): string {
+  return value
+    .replace(/AIza[0-9A-Za-z_-]{10,}/g, "[redacted]")
+    .replace(/([?&]key=)[^&\s"]+/gi, "$1[redacted]")
+    .replace(/(Bearer\s+)[A-Za-z0-9._-]+/gi, "$1[redacted]");
+}
+
+function snippet(value: string, limit: number): string {
+  return redactSecrets(value.replace(/\s+/g, " ").trim()).slice(0, limit);
+}
+
+function extractAssistantErrorDetails(error: unknown): AssistantErrorDetails {
+  let current: unknown = error;
+  const seen = new Set<unknown>();
+  let name = "";
+  let statusCode: number | undefined;
+  let responseBody = "";
+  let message = "";
+
+  for (let depth = 0; current && depth < 6; depth += 1) {
+    if (typeof current !== "object" || seen.has(current)) break;
+    seen.add(current);
+    const record = current as Record<string, unknown>;
+    if (!name && typeof record.name === "string") name = record.name;
+    if (statusCode === undefined && typeof record.statusCode === "number") {
+      statusCode = record.statusCode;
+    }
+    if (!responseBody && typeof record.responseBody === "string") {
+      responseBody = record.responseBody;
+    }
+    if (!message && typeof record.message === "string") {
+      message = record.message;
+    }
+    const nestedErrors = Array.isArray(record.errors) ? record.errors : [];
+    const next =
+      record.lastError ??
+      record.cause ??
+      nestedErrors[nestedErrors.length - 1];
+    if (!next) break;
+    current = next;
+  }
+
+  return {
+    name,
+    statusCode,
+    responseBody: snippet(responseBody, 1500),
+    message: snippet(message, 600),
+  };
+}
+
+function classifyAssistantError(error: unknown): {
+  kind: AssistantErrorKind;
+  text: string;
+} {
+  const details = extractAssistantErrorDetails(error);
+  const haystack = `${details.name} ${details.statusCode ?? ""} ${details.responseBody} ${details.message}`.toLowerCase();
+  const status = details.statusCode;
+
+  if (
+    status === 429 ||
+    /resource_exhausted|rate[ _-]?limit|quota|too many requests/.test(haystack)
+  ) {
+    return {
+      kind: "rate_limited",
+      text: "تم تجاوز حد طلبات Gemini أو حصة مفتاحك الحالية. انتظر قليلًا أو استخدم مفتاحًا آخر من الإعدادات ثم أعد المحاولة.",
+    };
+  }
+
+  if (
+    (status === 400 || status === 401 || status === 403) &&
+    /api[ _-]?key|unauthenticated|permission_denied|invalid key|not valid/.test(
+      haystack
+    )
+  ) {
+    return {
+      kind: "invalid_api_key",
+      text: "مفتاح Gemini غير صالح أو غير مصرح به. حدّثه من الإعدادات ثم أعد المحاولة.",
+    };
+  }
+
+  if (
+    status === 404 ||
+    /model[^]{0,80}(not found|not supported|does not exist|unavailable)|(not found|unsupported)[^]{0,40}model/.test(
+      haystack
+    )
+  ) {
+    return {
+      kind: "model_unavailable",
+      text: "النموذج المحدد غير متاح لهذا المفتاح. اختر نموذجًا آخر من الإعدادات ثم أعد المحاولة.",
+    };
+  }
+
+  if (
+    /timeout|timed out|time limit exceeded|aborterror|aborted/.test(haystack)
+  ) {
+    return {
+      kind: "timeout",
+      text: "انتهت مهلة الاتصال بخدمة Gemini. أعد المحاولة بعد قليل.",
+    };
+  }
+
+  if (
+    /fetch failed|network|econn|enotfound|socket|connection|tls|dns/.test(
+      haystack
+    )
+  ) {
+    return {
+      kind: "network",
+      text: "تعذر الاتصال بخدمة Gemini من الخادم. أعد المحاولة بعد قليل.",
+    };
+  }
+
+  return {
+    kind: "upstream_error",
+    text: "تعذر إكمال الرد من خدمة Gemini. أعد المحاولة بعد قليل.",
+  };
+}
+
+function logAssistantError(
+  scope: "mcp" | "setup" | "gemini",
+  error: unknown,
+  kind?: AssistantErrorKind
+): void {
+  const details = extractAssistantErrorDetails(error);
+  console.error(
+    `[assistant] ${scope} failed`,
+    JSON.stringify({
+      scope,
+      ...(kind ? { kind } : {}),
+      name: details.name,
+      statusCode: details.statusCode ?? null,
+      message: details.message,
+      responseBody: details.responseBody,
+    })
+  );
+}
+
 const SYSTEM_PROMPT = `أنت «مساعد القرآن» داخل تطبيق «كمّل» لمحرر النصوص العربية.
 مهمتك: مساعدة المستخدم في العثور على آيات قرآنية مناسبة لإدراجها في نصه.
 
@@ -122,6 +274,9 @@ export async function POST(request: Request): Promise<Response> {
     }
   };
 
+  let mcpTools: Awaited<
+    ReturnType<Awaited<ReturnType<typeof createMCPClient>>["tools"]>
+  >;
   try {
     mcpClient = await createMCPClient({
       transport: {
@@ -131,8 +286,14 @@ export async function POST(request: Request): Promise<Response> {
       },
       maxRetries: 1,
     });
+    mcpTools = await mcpClient.tools();
+  } catch (error) {
+    logAssistantError("mcp", error);
+    await closeMcp();
+    return jsonResponse({ error: "mcp_unavailable" }, 502);
+  }
 
-    const mcpTools = await mcpClient.tools();
+  try {
     const allowedMcpTools: ToolSet = Object.fromEntries(
       Object.entries(mcpTools).filter(([name]) =>
         (ALLOWED_MCP_TOOL_NAMES as readonly string[]).includes(name)
@@ -205,20 +366,23 @@ ${memory}
         await closeMcp();
       },
       onError: () => {
-        // Provider errors are surfaced through the UI stream without logging request secrets.
+        // Provider errors are handled and sanitized by toUIMessageStreamResponse below.
       },
     });
 
     return result.toUIMessageStreamResponse({
-      onError: () => {
+      onError: (error) => {
         void closeMcp();
-        return "تعذر إكمال الرد. تحقق من مفتاح Gemini واتصالك ثم حاول مجددًا.";
+        const classified = classifyAssistantError(error);
+        logAssistantError("gemini", error, classified.kind);
+        return classified.text;
       },
       onEnd: async () => {
         await closeMcp();
       },
     });
-  } catch {
+  } catch (error) {
+    logAssistantError("setup", error);
     await closeMcp();
     return jsonResponse({ error: "assistant_unavailable" }, 502);
   }

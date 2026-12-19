@@ -131,6 +131,37 @@ function formatRelativeTime(iso: string): string {
   });
 }
 
+function getAssistantErrorMessage(error: Error | undefined): string {
+  const fallback =
+    "تعذر الاتصال بالمساعد. تحقق من المفتاح والاتصال ثم حاول مجددًا.";
+  const raw = error?.message?.trim() ?? "";
+  if (!raw) return fallback;
+
+  if (raw.startsWith("{")) {
+    try {
+      const parsed = JSON.parse(raw) as { error?: unknown };
+      if (typeof parsed.error === "string") {
+        const messages: Record<string, string> = {
+          missing_api_key:
+            "أضف مفتاح Google Gemini من الإعدادات لبدء استخدام المساعد.",
+          invalid_messages:
+            "تعذر فهم الرسالة السابقة. ابدأ محادثة جديدة وحاول مجددًا.",
+          mcp_unavailable:
+            "تعذر الوصول إلى مصدر الآيات (Quran MCP) من الخادم. حاول مجددًا بعد قليل.",
+          assistant_unavailable:
+            "تعذر تجهيز طلب المساعد الآن. حاول مجددًا بعد قليل.",
+        };
+        if (messages[parsed.error]) return messages[parsed.error];
+      }
+    } catch {
+      // Fall through to the generic/localized message handling below.
+    }
+  }
+
+  if (/[\u0600-\u06FF]/.test(raw)) return raw;
+  return fallback;
+}
+
 type ToolStepStatus = "active" | "done" | "error";
 
 interface ToolStep {
@@ -779,7 +810,7 @@ function AssistantConversation({
                     <p className="text-[12.5px] leading-[1.8] text-[var(--ink-2)]">
                       {showMissingKeyError
                         ? "أضف مفتاح Google Gemini من الإعدادات لبدء استخدام المساعد."
-                        : "تعذر الاتصال بالمساعد. تحقق من المفتاح والاتصال ثم حاول مجددًا."}
+                        : getAssistantErrorMessage(error)}
                     </p>
                     {showMissingKeyError && (
                       <Link
