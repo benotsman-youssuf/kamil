@@ -2,15 +2,19 @@ import { z } from "zod";
 
 export const PRESENT_VERSES_TOOL = "present_verses";
 
-// Cheapest available chat model per official Gemini API pricing docs (Dec 2026):
-// gemini-2.5-flash-lite: $0.10 input / $0.40 output per 1M tokens.
-export const DEFAULT_GEMINI_MODEL = "gemini-2.5-flash-lite";
+// Current Gemini Flash-Lite model per official Gemini API docs (Dec 2026):
+// gemini-3.5-flash-lite: $0.30 input / $2.50 output per 1M tokens.
+// Gemini 2.x is retired from the default selection; legacy clients are mapped here.
+export const DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite";
 
 const GEMINI_MODEL_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
+const LEGACY_GEMINI_2_PATTERN = /^gemini-2(?:\.|-|$)/i;
 
 export function normalizeGeminiModel(raw: string | null | undefined): string {
   const value = (raw ?? "").trim();
-  return GEMINI_MODEL_ID_PATTERN.test(value) ? value : DEFAULT_GEMINI_MODEL;
+  if (!GEMINI_MODEL_ID_PATTERN.test(value)) return DEFAULT_GEMINI_MODEL;
+  if (LEGACY_GEMINI_2_PATTERN.test(value)) return DEFAULT_GEMINI_MODEL;
+  return value;
 }
 
 export interface GeminiModelPricing {
@@ -45,6 +49,10 @@ export function pickCheapestGeminiModel(
   models: GeminiModelInfo[]
 ): GeminiModelInfo | null {
   if (models.length === 0) return null;
+  const preferred = models.find(
+    (model) => model.id === DEFAULT_GEMINI_MODEL
+  );
+  if (preferred) return preferred;
   const priced = models.filter(
     (model) =>
       typeof model.inputPrice === "number" &&
