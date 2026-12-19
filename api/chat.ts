@@ -164,6 +164,7 @@ function logAssistantError(
   kind?: AssistantErrorKind
 ): void {
   const details = extractAssistantErrorDetails(error);
+  if (/[\u0600-\u06FF]/.test(details.message)) return;
   console.error(
     `[assistant] ${scope} failed`,
     JSON.stringify({
