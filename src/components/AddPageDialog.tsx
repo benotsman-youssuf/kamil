@@ -15,8 +15,17 @@ import { db } from "@/lib/db";
 import { Plus } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { EMPTY_DOC } from "@/lib/content-migration";
+import { playSound } from "@/lib/sound";
 
-export function AddPageDialog() {
+interface AddPageDialogProps {
+  onNavigate?: () => void;
+  triggerClassName?: string;
+}
+
+export function AddPageDialog({
+  onNavigate,
+  triggerClassName = "",
+}: AddPageDialogProps) {
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
 
@@ -34,13 +43,16 @@ export function AddPageDialog() {
           createdAt: new Date().toISOString(),
           updatedAt: new Date().toISOString(),
         });
+        playSound("success", { emphasis: "subtle" });
         toast.success("تمت إضافة الصفحة بنجاح", {
           duration: 1200,
         });
         setOpen(false);
+        onNavigate?.();
         navigate(`/pages/${page}`);
       }
     } catch {
+      playSound("error", { emphasis: "subtle" });
       toast.error("فشل إضافة الصفحة", {
         duration: 1200,
       });
@@ -52,7 +64,9 @@ export function AddPageDialog() {
       <DialogTrigger asChild>
         <button
           type="button"
-          className="flex h-[38px] w-full items-center justify-center gap-2 rounded-[10px] border border-[var(--border)] bg-[var(--surface)] text-[13px] font-semibold text-[var(--ink-2)] transition-colors hover:bg-[var(--surface-2)]"
+          data-ruido="open"
+          data-ruido-emphasis="subtle"
+          className={`flex w-full items-center justify-center gap-2 rounded-[10px] border border-[var(--border)] bg-[var(--surface)] text-[13px] font-semibold text-[var(--ink-2)] transition-colors hover:bg-[var(--surface-2)] ${triggerClassName}`}
         >
           <Plus className="h-[15px] w-[15px]" />
           <span>صفحة جديدة</span>
@@ -88,6 +102,8 @@ export function AddPageDialog() {
             <DialogClose asChild>
               <button
                 type="button"
+                data-ruido="close"
+                data-ruido-emphasis="subtle"
                 className="h-9 rounded-[10px] border border-[var(--border)] bg-[var(--surface)] px-4 text-[12.5px] font-medium text-[var(--ink-2)] transition-colors hover:bg-[var(--surface-2)]"
               >
                 إلغاء

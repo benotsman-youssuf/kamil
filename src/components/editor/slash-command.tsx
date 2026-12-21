@@ -7,6 +7,8 @@ import Suggestion, {
 import { ReactRenderer } from "@tiptap/react";
 import createFuzzySearch, { type HighlightRanges } from "@nozbe/microfuzz";
 import { Highlight } from "@nozbe/microfuzz/react";
+import { shift } from "@floating-ui/dom";
+import { playSound } from "@/lib/sound";
 
 export interface Aya {
   id?: number;
@@ -91,6 +93,7 @@ export class SlashCommandList extends React.Component<
   private selectItem(index: number) {
     const item = this.props.items[index];
     if (item) {
+      playSound("select", { emphasis: "subtle" });
       this.props.command(item);
     }
   }
@@ -132,7 +135,7 @@ export class SlashCommandList extends React.Component<
     return (
       <div
         dir="rtl"
-        className="slash-popup rounded-xl border border-[var(--border)] bg-[var(--surface)] shadow-[0_18px_48px_rgba(24,25,22,0.16)] max-h-80 overflow-y-auto min-w-[280px] max-w-[520px] p-1.5"
+        className="slash-popup max-h-[min(18rem,42dvh)] max-w-[calc(100vw-1rem)] min-w-0 overflow-y-auto overscroll-contain rounded-xl border border-[var(--border)] bg-[var(--surface)] p-1 shadow-[0_18px_48px_rgba(24,25,22,0.16)] sm:max-h-80 sm:max-w-[520px] sm:min-w-[280px] sm:p-1.5"
         style={{ fontFamily: "var(--verse-font)" }}
       >
         {items.length === 0 ? (
@@ -146,7 +149,7 @@ export class SlashCommandList extends React.Component<
               key={`${item.surah}-${item.aya}-${index}`}
               onMouseEnter={() => this.setState({ selectedIndex: index })}
               onClick={() => this.selectItem(index)}
-              className={`block w-full text-right py-2.5 px-3 rounded-lg transition-colors duration-150 cursor-pointer ${
+              className={`block w-full cursor-pointer rounded-lg px-2.5 py-2 text-right transition-colors duration-150 sm:px-3 sm:py-2.5 ${
                 index === selectedIndex
                   ? "bg-[var(--surface-2)]"
                   : "hover:bg-[var(--surface-2)]/60"
@@ -160,7 +163,7 @@ export class SlashCommandList extends React.Component<
                 {item.surah} • {item.aya}
               </span>
               <span
-                className="block text-[19px] leading-[1.7] text-[var(--ink)]"
+                className="block text-[16px] leading-[1.65] text-[var(--ink)] sm:text-[19px] sm:leading-[1.7]"
                 dir="rtl"
               >
                 <Highlight
@@ -188,6 +191,9 @@ const slashSuggestion: SlashSuggestion = {
   char: "/",
   allowSpaces: false,
   startOfLine: false,
+  floatingUi: {
+    middleware: [shift({ padding: 8, crossAxis: true })],
+  },
   allow: ({ editor }) => !editor.isActive("codeBlock"),
   items: ({ query }) => searchQuran(query),
   command: ({ editor, range, props }) => {
@@ -238,6 +244,7 @@ const slashSuggestion: SlashSuggestion = {
 
     return {
       onStart: (props: SuggestionProps<SlashItem, SlashItem>) => {
+        playSound("open", { emphasis: "subtle" });
         component = new ReactRenderer<SlashCommandList, SlashListProps>(
           SlashCommandList,
           {

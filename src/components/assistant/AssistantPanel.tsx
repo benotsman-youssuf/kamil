@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { UIMessage } from "ai";
 import { useChat } from "@ai-sdk/react";
+import { useHold } from "@anaarsonist/ruido/react";
 import { DefaultChatTransport } from "ai";
 import { AnimatePresence, motion } from "framer-motion";
 import { Link } from "react-router-dom";
@@ -37,6 +38,7 @@ import {
   saveChatMessages,
 } from "@/lib/chat-history";
 import { useSettings } from "@/lib/settings";
+import { playSound } from "@/lib/sound";
 import { useLocalQuran } from "./useLocalQuran";
 
 const SUGGESTIONS = ["آيات عن الصبر", "آيات عن العلم", "آيات عن الرحمة"];
@@ -456,7 +458,10 @@ function AssistantConversation({
     messages: initialMessages,
     transport,
     onFinish: ({ messages: finalMessages, isAbort, isError }) => {
-      if (!isAbort && !isError) onPersist(chatId, finalMessages);
+      if (!isAbort && !isError) {
+        onPersist(chatId, finalMessages);
+        playSound("notify", { emphasis: "subtle" });
+      }
     },
   });
 
@@ -464,6 +469,20 @@ function AssistantConversation({
   const hasError = Boolean(localError || error);
   const showMissingKeyError =
     localError === "missing-key" || (!hasApiKey && Boolean(localError));
+  const {
+    start: startLoadingCue,
+    release: releaseLoadingCue,
+  } = useHold("loading", { emphasis: "subtle", volume: 0.45 });
+
+  useEffect(() => {
+    if (isBusy) startLoadingCue();
+    else releaseLoadingCue();
+    return () => releaseLoadingCue();
+  }, [isBusy, startLoadingCue, releaseLoadingCue]);
+
+  useEffect(() => {
+    if (error) playSound("error", { emphasis: "subtle" });
+  }, [error]);
 
   useEffect(() => {
     const node = scrollRef.current;
@@ -482,6 +501,7 @@ function AssistantConversation({
       const text = (explicitText ?? input).trim();
       if (!text || isBusy) return;
       if (!tokenRef.current.trim()) {
+        playSound("error", { emphasis: "subtle" });
         setLocalError("missing-key");
         return;
       }
@@ -498,6 +518,7 @@ function AssistantConversation({
       const surahMeta = quran.surahs[String(surah)];
       const entry = quran.uthmani[`${surah}:${ayah}`];
       if (!surahMeta || !entry) {
+        playSound("error", { emphasis: "subtle" });
         toast.error("تعذر العثور على هذه الآية في البيانات المحلية");
         return;
       }
@@ -523,10 +544,12 @@ function AssistantConversation({
         const tr = editor.state.tr.setStoredMarks([]);
         editor.view.dispatch(tr);
         setInsertedKeys((prev) => new Set(prev).add(key));
+        playSound("success", { emphasis: "subtle" });
         toast.success(
           `تم إدراج الآية ${ayah} من سورة ${surahMeta.name_arabic}`
         );
       } catch {
+        playSound("error", { emphasis: "subtle" });
         toast.error("تعذر إدراج الآية");
       } finally {
         setInsertingKey(null);
@@ -578,6 +601,8 @@ function AssistantConversation({
             type="button"
             title="سجل المحادثات"
             aria-label="سجل المحادثات"
+            data-ruido="open"
+            data-ruido-emphasis="subtle"
             onClick={onOpenHistory}
             className="relative flex h-[30px] w-[30px] items-center justify-center rounded-lg text-[var(--muted)] transition-colors hover:bg-[var(--surface-2)] hover:text-[var(--ink)]"
           >
@@ -592,6 +617,8 @@ function AssistantConversation({
             type="button"
             title="إغلاق المساعد"
             aria-label="إغلاق المساعد"
+            data-ruido="close"
+            data-ruido-emphasis="subtle"
             onClick={onClose}
             className="flex h-[30px] w-[30px] items-center justify-center rounded-lg text-[var(--muted)] transition-colors hover:bg-[var(--surface-2)] hover:text-[var(--ink)]"
           >
@@ -619,6 +646,8 @@ function AssistantConversation({
                 <button
                   key={suggestion}
                   type="button"
+                  data-ruido="select"
+                  data-ruido-emphasis="subtle"
                   onClick={() => handleSend(suggestion)}
                   className="flex h-[38px] w-full items-center gap-2 rounded-[10px] border border-[var(--border)] bg-[var(--surface)] px-[11px] text-right transition-colors hover:bg-[var(--surface-2)]"
                 >
@@ -815,6 +844,8 @@ function AssistantConversation({
                     {showMissingKeyError && (
                       <Link
                         to="/settings"
+                        data-ruido=""
+                        data-ruido-emphasis="subtle"
                         className="flex h-[32px] w-fit items-center gap-1.5 rounded-[9px] border border-[var(--border)] bg-[var(--surface)] px-2.5 text-[11.5px] font-medium text-[var(--ink-2)] transition-colors hover:bg-[var(--surface-2)]"
                       >
                         <Settings className="h-[13px] w-[13px]" />
@@ -838,6 +869,7 @@ function AssistantConversation({
       >
         <input
           ref={inputRef}
+          data-ruido=""
           value={input}
           onChange={(event) => setInput(event.target.value)}
           placeholder={
@@ -851,6 +883,8 @@ function AssistantConversation({
             type="button"
             title="إيقاف"
             aria-label="إيقاف"
+            data-ruido=""
+            data-ruido-emphasis="subtle"
             onClick={() => stop()}
             className="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-full bg-[var(--ink)] text-[var(--bg-soft)] transition-transform hover:scale-[1.04] active:scale-95"
           >
@@ -861,6 +895,8 @@ function AssistantConversation({
             type="submit"
             title="إرسال"
             aria-label="إرسال"
+            data-ruido=""
+            data-ruido-emphasis="subtle"
             disabled={!input.trim()}
             className="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-full bg-[var(--ink)] text-[var(--bg-soft)] transition-all hover:scale-[1.04] active:scale-95 disabled:cursor-not-allowed disabled:opacity-35"
           >
@@ -961,6 +997,8 @@ export function AssistantPanel({ editor, onClose }: AssistantPanelProps) {
                 type="button"
                 title="إغلاق السجل"
                 aria-label="إغلاق السجل"
+                data-ruido="close"
+                data-ruido-emphasis="subtle"
                 onClick={() => setHistoryOpen(false)}
                 className="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-lg text-[var(--muted)] transition-colors hover:bg-[var(--surface-2)] hover:text-[var(--ink)]"
               >
@@ -970,6 +1008,8 @@ export function AssistantPanel({ editor, onClose }: AssistantPanelProps) {
 
             <button
               type="button"
+              data-ruido="select"
+              data-ruido-emphasis="subtle"
               onClick={startNewChat}
               className="flex h-[38px] w-full shrink-0 items-center justify-center gap-2 rounded-[10px] border border-[var(--border)] bg-[var(--surface)] text-[13px] font-semibold text-[var(--ink-2)] transition-colors hover:bg-[var(--surface-2)]"
             >
@@ -997,6 +1037,8 @@ export function AssistantPanel({ editor, onClose }: AssistantPanelProps) {
                     >
                       <button
                         type="button"
+                        data-ruido="select"
+                        data-ruido-emphasis="subtle"
                         onClick={() => openChat(chat.id, chat.messages)}
                         className="flex min-w-0 flex-1 flex-col gap-0.5 text-right"
                       >
@@ -1011,6 +1053,8 @@ export function AssistantPanel({ editor, onClose }: AssistantPanelProps) {
                         type="button"
                         title="حذف المحادثة"
                         aria-label="حذف المحادثة"
+                        data-ruido="close"
+                        data-ruido-emphasis="subtle"
                         onClick={(event) => {
                           event.stopPropagation();
                           void handleDelete(chat.id);

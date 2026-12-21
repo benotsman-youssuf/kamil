@@ -197,7 +197,7 @@
 
   .editor-container {
     overflow: hidden;
-    height: 100vh;
+    height: 100dvh;
   }
 }
 
@@ -470,10 +470,24 @@ button {
 }
 
 @media (max-width: 639px) {
+  input:not([type="checkbox"]):not([type="radio"]),
+  textarea,
+  select {
+    font-size: 16px !important;
+  }
+
+  button,
+  a,
+  [role="button"],
+  [role="menuitem"] {
+    touch-action: manipulation;
+  }
+
   .tiptap {
     font-size: 16px;
     line-height: 1.85;
     min-height: 320px;
+    -webkit-text-size-adjust: 100%;
   }
 
   .verse-pill {

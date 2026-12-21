@@ -6,6 +6,7 @@ import SideBar from "./layout/Sidebar.tsx";
 import { Home } from "./pages/Home";
 import Settings from "./pages/Settings";
 import { SettingsProvider } from "./lib/settings";
+import { SoundProvider } from "./components/SoundProvider";
 
 const PublicArticle = lazy(() => import("./pages/PublicArticle"));
 
@@ -34,6 +35,8 @@ const router = createBrowserRouter([
 
 createRoot(document.getElementById("root")!).render(
   <SettingsProvider>
-    <RouterProvider router={router} />
+    <SoundProvider>
+      <RouterProvider router={router} />
+    </SoundProvider>
   </SettingsProvider>
 );

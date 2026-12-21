@@ -65,6 +65,8 @@ export function HeadingToolbarButton({
           type="button"
           title="نمط النص"
           aria-label="نمط النص"
+          data-ruido="open"
+          data-ruido-emphasis="subtle"
           className={`flex h-8 items-center gap-1 rounded-lg px-2 transition-colors hover:bg-[var(--surface-2)] ${
             open ? "bg-[var(--surface-2)] text-[var(--ink)]" : "text-[var(--ink-2)]"
           }`}

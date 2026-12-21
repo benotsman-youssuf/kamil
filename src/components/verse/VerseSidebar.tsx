@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { BookOpen, Check, ChevronDown, Copy, X } from "lucide-react";
 import { toast } from "sonner";
+import { playSound } from "@/lib/sound";
 import {
   getTafsirForVerse,
   loadSurahs,
@@ -89,9 +90,11 @@ export function VerseSidebar({ verse, onClose }: VerseSidebarProps) {
         `﴿ ${verseText} ﴾ [سورة ${meta.name_arabic} • الآية ${verse.ayah}]`
       );
       setCopied(true);
+      playSound("success", { emphasis: "subtle" });
       toast.success("تم نسخ الآية");
       setTimeout(() => setCopied(false), 1600);
     } catch {
+      playSound("error", { emphasis: "subtle" });
       toast.error("تعذر نسخ الآية");
     }
   };
@@ -116,6 +119,8 @@ export function VerseSidebar({ verse, onClose }: VerseSidebarProps) {
           type="button"
           title="إغلاق"
           aria-label="إغلاق لوحة الآية"
+          data-ruido="close"
+          data-ruido-emphasis="subtle"
           onClick={onClose}
           className="flex h-[30px] w-[30px] items-center justify-center rounded-lg text-[var(--muted)] transition-colors hover:bg-[var(--surface-2)] hover:text-[var(--ink)]"
         >
@@ -198,6 +203,8 @@ export function VerseSidebar({ verse, onClose }: VerseSidebarProps) {
                 {tafsirText.length > 240 && (
                   <button
                     type="button"
+                    data-ruido={expanded ? "close" : "open"}
+                    data-ruido-emphasis="subtle"
                     onClick={() => setExpanded((prev) => !prev)}
                     className="flex items-center gap-1 self-start text-[11.5px] font-medium text-[var(--ink-2)] transition-colors hover:text-[var(--ink)]"
                   >

@@ -8,8 +8,10 @@
         "@ai-sdk/google": "^4.0.146",
         "@ai-sdk/mcp": "^2.0.119",
         "@ai-sdk/react": "^4.0.211",
+        "@anaarsonist/ruido": "0.2.0",
         "@ariakit/react": "^0.4.17",
         "@emoji-mart/data": "^1.2.1",
+        "@floating-ui/dom": "^1.7.2",
         "@fontsource/amiri": "^5.2.8",
         "@heroicons/react": "^2.2.0",
         "@nozbe/microfuzz": "^1.0.0",
@@ -113,6 +115,8 @@
     "@ai-sdk/react": ["@ai-sdk/react@4.0.211", "", { "dependencies": { "@ai-sdk/mcp": "2.0.119", "@ai-sdk/provider": "4.0.43", "@ai-sdk/provider-utils": "5.0.96", "ai": "7.1.15", "swr": "^2.4.1", "throttleit": "2.1.0" }, "peerDependencies": { "react": "^18 || ~19.0.1 || ~19.1.2 || ^19.2.1" } }, "sha512-gUyxisFi2wSpovfIwF+XHuC2KxkY39zAjfVSyGy2KSc5gmkRdjFI3UeBNSa003u9fyPcUNUKDm68MgL4zvgDuA=="],
 
     "@ampproject/remapping": ["@ampproject/remapping@2.3.0", "", { "dependencies": { "@jridgewell/gen-mapping": "^0.3.5", "@jridgewell/trace-mapping": "^0.3.24" } }, "sha512-30iZtAPgz+LTIYoeivqYo853f02jBYSd5uGnGpkFV0M3xOt9aN73erkgYAmZU43x4VfqcnLxW9Kpg3R5LC4YYw=="],
+
+    "@anaarsonist/ruido": ["@anaarsonist/ruido@0.2.0", "", { "peerDependencies": { "react": ">=18", "vue": ">=3" }, "optionalPeers": ["react", "vue"] }, "sha512-eDS8ZhpgL1dSSNkQeDwmL3I192T4AdXXkC9HMDMuzLPhP1BNFz744Tj9Uh68LUW1HaWw2gq5WSRacbCPe6s2hg=="],
 
     "@ariakit/core": ["@ariakit/core@0.4.15", "", {}, "sha512-vvxmZvkNhiisKM+Y1TbGMUfVVchV/sWu9F0xw0RYADXcimWPK31dd9JnIZs/OQ5pwAryAHmERHwuGQVESkSjwQ=="],
 

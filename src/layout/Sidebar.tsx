@@ -9,8 +9,8 @@ import {
 import { useParams } from "react-router-dom";
 import { useEditor } from "@tiptap/react";
 import type { JSONContent } from "@tiptap/core";
-import { AnimatePresence, motion } from "framer-motion";
-import { ChevronLeft, Files, PanelRight, Sparkles } from "lucide-react";
+import { AnimatePresence, motion, type Variants } from "framer-motion";
+import { ChevronLeft, Files, Menu, PanelRight, Sparkles, X } from "lucide-react";
 import { Toaster, toast } from "sonner";
 import { AppSidebar } from "@/components/app-sidebar";
 import { AssistantPanel } from "@/components/assistant/AssistantPanel";
@@ -27,10 +27,40 @@ import { setActiveVerseKey } from "@/components/editor/verse-mark";
 import { EMPTY_DOC, parseStoredContent } from "@/lib/content-migration";
 import { db } from "@/lib/db";
 import { useSettings } from "@/lib/settings";
+import { playSound } from "@/lib/sound";
 
 const MIN_ASSISTANT_WIDTH = 300;
 const MAX_ASSISTANT_WIDTH = 620;
 const DEFAULT_ASSISTANT_WIDTH = 360;
+
+const MOBILE_FAB_ITEM_CLASS =
+  "h-11 min-w-[128px] gap-2.5 rounded-[14px] border border-[var(--border)] bg-[var(--surface)] px-4 text-[13px] font-semibold text-[var(--ink)] shadow-[0_8px_20px_rgba(24,25,22,0.10)] transition-transform active:scale-[0.98]";
+
+const MOBILE_ACTIONS_VARIANTS: Variants = {
+  hidden: {},
+  show: {
+    transition: { staggerChildren: 0.035 },
+  },
+  exit: {
+    transition: { staggerChildren: 0.02, staggerDirection: -1 },
+  },
+};
+
+const MOBILE_ACTION_ITEM_VARIANTS: Variants = {
+  hidden: { opacity: 0, y: 8, scale: 0.97 },
+  show: {
+    opacity: 1,
+    y: 0,
+    scale: 1,
+    transition: { duration: 0.16, ease: [0.22, 1, 0.36, 1] },
+  },
+  exit: {
+    opacity: 0,
+    y: 6,
+    scale: 0.97,
+    transition: { duration: 0.1 },
+  },
+};
 
 function getMaxAssistantWidth(): number {
   if (typeof window === "undefined") return MAX_ASSISTANT_WIDTH;
@@ -43,6 +73,16 @@ function getMaxAssistantWidth(): number {
 function clampAssistantWidth(width: number): number {
   const numeric = Number.isFinite(width) ? width : DEFAULT_ASSISTANT_WIDTH;
   return Math.min(Math.max(numeric, MIN_ASSISTANT_WIDTH), getMaxAssistantWidth());
+}
+
+function isTextEntryElement(element: Element | null): boolean {
+  if (!(element instanceof HTMLElement)) return false;
+  if (element.isContentEditable) return true;
+  return (
+    element.tagName === "INPUT" ||
+    element.tagName === "TEXTAREA" ||
+    element.tagName === "SELECT"
+  );
 }
 
 export default function SideBar() {
@@ -64,6 +104,8 @@ export default function SideBar() {
     null
   );
   const [assistantOpen, setAssistantOpen] = useState(false);
+  const [mobileActionsOpen, setMobileActionsOpen] = useState(false);
+  const [keyboardOpen, setKeyboardOpen] = useState(false);
   const [assistantWidth, setAssistantWidth] = useState(() =>
     clampAssistantWidth(settings.assistantWidth)
   );
@@ -118,6 +160,7 @@ export default function SideBar() {
         setStatus("saved");
       } catch (error) {
         console.error("Error saving page:", error);
+        playSound("error", { emphasis: "subtle" });
         setStatus("error");
         toast.error("فشل الحفظ");
         window.setTimeout(() => setStatus("saved"), 2500);
@@ -179,6 +222,7 @@ export default function SideBar() {
         attributes: {
           class: "tiptap",
           dir: "rtl",
+          "data-ruido": "",
         },
       },
       onUpdate: ({ editor: currentEditor }) => {
@@ -212,7 +256,10 @@ export default function SideBar() {
         setStatus("saved");
       } catch (error) {
         console.error("Error fetching page:", error);
-        if (!cancelled) toast.error("تعذر تحميل الصفحة");
+        if (!cancelled) {
+          playSound("error", { emphasis: "subtle" });
+          toast.error("تعذر تحميل الصفحة");
+        }
       }
     };
 
@@ -233,6 +280,93 @@ export default function SideBar() {
   useEffect(() => {
     if (!settings.assistantEnabled) setAssistantOpen(false);
   }, [settings.assistantEnabled]);
+
+  useEffect(() => {
+    if (!isDesktop) setSidebarOpen(false);
+  }, [id, isDesktop]);
+
+  useEffect(() => {
+    if (
+      isDesktop ||
+      sidebarOpen ||
+      assistantOpen ||
+      selectedVerse ||
+      id ||
+      keyboardOpen
+    ) {
+      setMobileActionsOpen(false);
+    }
+  }, [
+    isDesktop,
+    sidebarOpen,
+    assistantOpen,
+    selectedVerse,
+    id,
+    keyboardOpen,
+  ]);
+
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    let baselineHeight = Math.max(
+      window.innerHeight,
+      viewport?.height ?? window.innerHeight
+    );
+    let frame = 0;
+    let timer = 0;
+
+    const update = () => {
+      const height = Math.min(
+        window.innerHeight,
+        viewport?.height ?? window.innerHeight
+      );
+      if (!isTextEntryElement(document.activeElement)) {
+        baselineHeight = height;
+        setKeyboardOpen(false);
+        return;
+      }
+      const shrunk = height < baselineHeight - 120;
+      if (!shrunk) baselineHeight = Math.max(baselineHeight, height);
+      setKeyboardOpen(shrunk);
+    };
+
+    const handleFocusIn = () => {
+      window.cancelAnimationFrame(frame);
+      frame = window.requestAnimationFrame(update);
+    };
+    const handleFocusOut = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(update, 0);
+    };
+    const handleResize = () => {
+      window.cancelAnimationFrame(frame);
+      frame = window.requestAnimationFrame(update);
+    };
+
+    document.addEventListener("focusin", handleFocusIn);
+    document.addEventListener("focusout", handleFocusOut);
+    viewport?.addEventListener("resize", handleResize);
+    window.addEventListener("resize", handleResize);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.clearTimeout(timer);
+      document.removeEventListener("focusin", handleFocusIn);
+      document.removeEventListener("focusout", handleFocusOut);
+      viewport?.removeEventListener("resize", handleResize);
+      window.removeEventListener("resize", handleResize);
+    };
+  }, []);
+
+  useEffect(() => {
+    if ((!sidebarOpen && !mobileActionsOpen) || isDesktop) return;
+    const handler = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setSidebarOpen(false);
+        setMobileActionsOpen(false);
+      }
+    };
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  }, [sidebarOpen, mobileActionsOpen, isDesktop]);
 
   useEffect(() => {
     if (!selectedVerse) return;
@@ -326,7 +460,7 @@ export default function SideBar() {
   return (
     <div
       dir="rtl"
-      className="flex h-screen w-full overflow-hidden bg-[var(--bg)] text-[var(--ink)]"
+      className="flex h-dvh w-full overflow-hidden bg-[var(--bg)] text-[var(--ink)]"
     >
       <AnimatePresence>
         {sidebarOpen && !isDesktop && (
@@ -374,8 +508,10 @@ export default function SideBar() {
                 type="button"
                 title="إظهار الشريط الجانبي"
                 aria-label="إظهار الشريط الجانبي"
+                data-ruido="open"
+                data-ruido-emphasis="subtle"
                 onClick={() => setSidebarOpen(true)}
-                className="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-lg text-[var(--muted)] transition-colors hover:bg-[var(--surface)] hover:text-[var(--ink)]"
+                className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-lg text-[var(--muted)] transition-colors hover:bg-[var(--surface)] hover:text-[var(--ink)] sm:h-[30px] sm:w-[30px]"
               >
                 <PanelRight className="h-[17px] w-[17px]" />
               </button>
@@ -386,14 +522,19 @@ export default function SideBar() {
             <span className="truncate font-medium text-[var(--ink-2)]">
               {pageTitle || "صفحة"}
             </span>
+            <div className="ms-auto sm:hidden">
+              <SaveStatus state={status} />
+            </div>
           </div>
-          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          <div className="hidden shrink-0 items-center gap-2 sm:flex">
             <SaveStatus state={status} />
             {settings.assistantEnabled && (
               <button
                 type="button"
                 title="مساعد القرآن"
                 aria-label="مساعد القرآن"
+                data-ruido={assistantOpen ? "close" : "open"}
+                data-ruido-emphasis="subtle"
                 aria-pressed={assistantOpen}
                 onClick={() => {
                   setAssistantOpen((open) => {
@@ -534,6 +675,112 @@ export default function SideBar() {
           </motion.div>
         )}
       </AnimatePresence>
+
+      {!isDesktop &&
+        !sidebarOpen &&
+        !assistantOpen &&
+        !selectedVerse &&
+        !keyboardOpen && (
+        <div className="sm:hidden">
+          <AnimatePresence>
+            {mobileActionsOpen && (
+              <motion.button
+                key="mobile-actions-backdrop"
+                type="button"
+                aria-label="إغلاق إجراءات المحرر"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.16 }}
+                onClick={() => setMobileActionsOpen(false)}
+                className="fixed inset-0 z-30 cursor-default bg-transparent"
+              />
+            )}
+          </AnimatePresence>
+
+          <div className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-4 z-40 flex flex-col items-end gap-2.5">
+            <AnimatePresence>
+              {mobileActionsOpen && (
+                <motion.div
+                  key="mobile-actions"
+                  variants={MOBILE_ACTIONS_VARIANTS}
+                  initial="hidden"
+                  animate="show"
+                  exit="exit"
+                  className="flex flex-col items-end gap-2.5"
+                >
+                  {settings.assistantEnabled && (
+                    <motion.div variants={MOBILE_ACTION_ITEM_VARIANTS}>
+                      <button
+                        type="button"
+                        data-ruido="open"
+                        data-ruido-emphasis="subtle"
+                        onClick={() => {
+                          setMobileActionsOpen(false);
+                          setSelectedVerse(null);
+                          setAssistantOpen(true);
+                        }}
+                        className={`flex items-center justify-center ${MOBILE_FAB_ITEM_CLASS}`}
+                      >
+                        <Sparkles className="h-4 w-4 text-[var(--accent)]" />
+                        <span>المساعد</span>
+                      </button>
+                    </motion.div>
+                  )}
+                  <motion.div variants={MOBILE_ACTION_ITEM_VARIANTS}>
+                    <PublishDialog
+                      editor={editor}
+                      pageTitle={pageTitle}
+                      pageId={Number(id)}
+                      triggerClassName={MOBILE_FAB_ITEM_CLASS}
+                      onOpenChange={(open) => {
+                        if (!open) setMobileActionsOpen(false);
+                      }}
+                    />
+                  </motion.div>
+                  <motion.div variants={MOBILE_ACTION_ITEM_VARIANTS}>
+                    <ExportDropdown
+                      editor={editor}
+                      triggerClassName={MOBILE_FAB_ITEM_CLASS}
+                      menuSide="top"
+                      onAction={() => setMobileActionsOpen(false)}
+                    />
+                  </motion.div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+
+            <motion.button
+              type="button"
+              title="إجراءات المحرر"
+              aria-label="إجراءات المحرر"
+              data-ruido={mobileActionsOpen ? "close" : "open"}
+              data-ruido-emphasis="subtle"
+              aria-expanded={mobileActionsOpen}
+              onClick={() => setMobileActionsOpen((open) => !open)}
+              whileTap={{ scale: 0.93 }}
+              className="flex h-14 w-14 items-center justify-center rounded-full border border-[var(--border-strong)] bg-[var(--surface)] text-[var(--ink)] shadow-[0_8px_22px_rgba(24,25,22,0.14)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]/40"
+            >
+              <AnimatePresence mode="wait" initial={false}>
+                <motion.span
+                  key={mobileActionsOpen ? "close" : "menu"}
+                  initial={{ opacity: 0, rotate: -30, scale: 0.85 }}
+                  animate={{ opacity: 1, rotate: 0, scale: 1 }}
+                  exit={{ opacity: 0, rotate: 30, scale: 0.85 }}
+                  transition={{ duration: 0.15, ease: "easeOut" }}
+                  className="flex items-center justify-center"
+                >
+                  {mobileActionsOpen ? (
+                    <X className="h-5 w-5" />
+                  ) : (
+                    <Menu className="h-5 w-5" />
+                  )}
+                </motion.span>
+              </AnimatePresence>
+            </motion.button>
+          </div>
+        </div>
+      )}
 
       <Toaster
         position="top-center"

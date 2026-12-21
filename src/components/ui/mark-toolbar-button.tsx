@@ -45,6 +45,8 @@ export function MarkToolbarButton({
       type="button"
       title={title}
       aria-label={title}
+      data-ruido=""
+      data-ruido-emphasis="subtle"
       aria-pressed={active}
       onClick={handleClick}
       className={`flex h-8 w-8 items-center justify-center rounded-lg transition-colors hover:bg-[var(--surface-2)] ${

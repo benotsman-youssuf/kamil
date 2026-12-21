@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
   FileText,
@@ -7,27 +7,13 @@ import {
   Pencil,
   Pin,
   Search,
-  Settings,
   Sun,
 } from "lucide-react";
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { toast } from "sonner";
 import { AddPageDialog } from "./AddPageDialog";
 import { PageActions } from "./PageActions";
 import { usePages } from "@/hooks/use-pages";
 import { useSettings } from "@/lib/settings";
-import {
-  MAX_ACCOUNT_NAME_LENGTH,
-  normalizeAccountName,
-} from "@/lib/publish";
+import { normalizeAccountName } from "@/lib/publish";
 import { cn } from "@/lib/utils";
 
 interface AppSidebarProps {
@@ -39,38 +25,14 @@ export function AppSidebar({ onCollapse, onNavigate }: AppSidebarProps) {
   const pages = usePages() ?? [];
   const location = useLocation();
   const navigate = useNavigate();
-  const { settings, updateSettings, resolvedTheme, toggleTheme } = useSettings();
+  const { settings, resolvedTheme, toggleTheme } = useSettings();
   const [query, setQuery] = useState("");
-  const [accountDialogOpen, setAccountDialogOpen] = useState(false);
-  const [accountDraft, setAccountDraft] = useState("");
-  const [accountError, setAccountError] = useState<string | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const accountName = normalizeAccountName(settings.accountName);
   const accountInitial = Array.from(accountName)[0] ?? "ي";
-
-  const openAccountDialog = () => {
-    setAccountDraft(accountName);
-    setAccountError(null);
-    setAccountDialogOpen(true);
-  };
-
-  const handleAccountOpenChange = (open: boolean) => {
-    setAccountDialogOpen(open);
-    if (!open) setAccountError(null);
-  };
-
-  const handleSaveAccount = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const trimmed = accountDraft.replace(/\s+/g, " ").trim();
-    if (!trimmed) {
-      setAccountError("أدخل اسمًا للحساب.");
-      return;
-    }
-    const nextName = normalizeAccountName(trimmed);
-    updateSettings({ accountName: nextName });
-    setAccountDialogOpen(false);
-    setAccountError(null);
-    toast.success("تم تحديث اسم الحساب");
+  const openAccountSettings = () => {
+    onNavigate?.();
+    navigate("/settings");
   };
 
   useEffect(() => {
@@ -97,7 +59,7 @@ export function AppSidebar({ onCollapse, onNavigate }: AppSidebarProps) {
       <div
         key={page.id}
         className={cn(
-          "group flex h-10 items-center gap-1.5 rounded-[10px] px-2 transition-colors",
+          "group flex h-11 items-center gap-1.5 rounded-[10px] px-2 transition-colors xl:h-10",
           active
             ? "border border-[var(--border)] bg-[var(--surface)]"
             : "hover:bg-[var(--surface)]/60"
@@ -105,6 +67,8 @@ export function AppSidebar({ onCollapse, onNavigate }: AppSidebarProps) {
       >
         <Link
           to={`/pages/${page.id}`}
+          data-ruido=""
+          data-ruido-emphasis="subtle"
           onClick={onNavigate}
           className="flex min-w-0 flex-1 items-center gap-2.5"
           aria-label={`فتح ${page.name}`}
@@ -153,22 +117,12 @@ export function AppSidebar({ onCollapse, onNavigate }: AppSidebarProps) {
         <div className="flex items-center gap-0.5">
           <button
             type="button"
-            title="الإعدادات"
-            aria-label="الإعدادات"
-            onClick={() => {
-              onNavigate?.();
-              navigate("/settings");
-            }}
-            className="flex h-[30px] w-[30px] items-center justify-center rounded-lg text-[var(--muted)] transition-colors hover:bg-[var(--surface)] hover:text-[var(--ink)]"
-          >
-            <Settings className="h-4 w-4" />
-          </button>
-          <button
-            type="button"
             title={
               resolvedTheme === "dark" ? "التبديل إلى الوضع الفاتح" : "التبديل إلى الوضع الداكن"
             }
             aria-label="تبديل المظهر"
+            data-ruido="toggle"
+            data-ruido-emphasis="subtle"
             onClick={toggleTheme}
             className="flex h-[30px] w-[30px] items-center justify-center rounded-lg text-[var(--muted)] transition-colors hover:bg-[var(--surface)] hover:text-[var(--ink)]"
           >
@@ -182,6 +136,8 @@ export function AppSidebar({ onCollapse, onNavigate }: AppSidebarProps) {
             type="button"
             title="طي الشريط الجانبي"
             aria-label="طي الشريط الجانبي"
+            data-ruido="close"
+            data-ruido-emphasis="subtle"
             onClick={onCollapse}
             className="flex h-[30px] w-[30px] items-center justify-center rounded-lg text-[var(--muted)] transition-colors hover:bg-[var(--surface)] hover:text-[var(--ink)]"
           >
@@ -190,12 +146,16 @@ export function AppSidebar({ onCollapse, onNavigate }: AppSidebarProps) {
         </div>
       </div>
 
-      <AddPageDialog />
+      <AddPageDialog
+        onNavigate={onNavigate}
+        triggerClassName="hidden h-[38px] xl:flex"
+      />
 
       <div className="flex h-[34px] items-center gap-2 rounded-[10px] px-2 text-[var(--muted)] focus-within:bg-[var(--surface)]">
         <Search className="h-[15px] w-[15px] shrink-0" />
         <input
           ref={searchRef}
+          data-ruido=""
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           placeholder="ابحث في الصفحات…"
@@ -235,12 +195,31 @@ export function AppSidebar({ onCollapse, onNavigate }: AppSidebarProps) {
       </div>
 
       <div className="shrink-0 border-t border-[var(--border)] pt-3">
+        <div className="flex items-center gap-2 xl:hidden">
+          <AddPageDialog
+            onNavigate={onNavigate}
+            triggerClassName="h-10 flex-1"
+          />
+          <button
+            type="button"
+            title="الحساب والإعدادات"
+            aria-label="الحساب والإعدادات"
+            data-ruido=""
+            data-ruido-emphasis="subtle"
+            onClick={openAccountSettings}
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft)] text-[13px] font-semibold text-[var(--accent)] transition-transform active:scale-95"
+          >
+            {accountInitial}
+          </button>
+        </div>
         <button
           type="button"
-          title="تعديل اسم الحساب"
-          aria-label="تعديل اسم الحساب"
-          onClick={openAccountDialog}
-          className="group flex w-full items-center gap-2.5 rounded-[10px] px-2 py-2 text-right transition-colors hover:bg-[var(--surface)]/70"
+          title="الحساب والإعدادات"
+          aria-label="حساب والإعدادات"
+          data-ruido=""
+          data-ruido-emphasis="subtle"
+          onClick={openAccountSettings}
+          className="group hidden w-full items-center gap-2.5 rounded-[10px] px-2 py-2 text-right transition-colors hover:bg-[var(--surface)]/70 xl:flex"
         >
           <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft)] text-[12px] font-semibold text-[var(--accent)]">
             {accountInitial}
@@ -257,64 +236,6 @@ export function AppSidebar({ onCollapse, onNavigate }: AppSidebarProps) {
         </button>
       </div>
 
-      <Dialog open={accountDialogOpen} onOpenChange={handleAccountOpenChange}>
-        <DialogContent
-          dir="rtl"
-          className="max-w-[calc(100%-2rem)] gap-0 overflow-hidden rounded-[18px] border-[var(--border)] bg-[var(--surface)] p-0 shadow-[0_24px_70px_rgba(24,25,22,0.18)] sm:max-w-[420px]"
-        >
-          <form onSubmit={handleSaveAccount} className="p-5">
-            <DialogTitle className="text-right text-[17px] font-semibold leading-snug text-[var(--ink)]">
-              تعديل اسم الحساب
-            </DialogTitle>
-            <DialogDescription className="mt-1 text-right text-xs leading-[1.65] text-[var(--muted)]">
-              يظهر هذا الاسم في الشريط الجانبي وعلى روابط المقالات التي تنشرها من الآن.
-            </DialogDescription>
-
-            <div className="mt-4 flex flex-col gap-1.5">
-              <label
-                htmlFor="account-name"
-                className="text-right text-[11px] font-medium text-[var(--muted)]"
-              >
-                اسم الحساب
-              </label>
-              <Input
-                id="account-name"
-                value={accountDraft}
-                onChange={(event) => {
-                  setAccountDraft(event.target.value);
-                  if (accountError) setAccountError(null);
-                }}
-                autoFocus
-                maxLength={MAX_ACCOUNT_NAME_LENGTH}
-                placeholder="أدخل اسم الحساب"
-                className="h-10 border-[var(--border)] bg-[var(--bg-soft)] text-right text-[13px] text-[var(--ink)]"
-              />
-              {accountError && (
-                <p role="alert" className="text-right text-[11px] text-[var(--destructive)]">
-                  {accountError}
-                </p>
-              )}
-            </div>
-
-            <DialogFooter className="mt-5 flex flex-row items-center justify-end gap-2">
-              <DialogClose asChild>
-                <button
-                  type="button"
-                  className="h-9 rounded-[10px] border border-[var(--border)] bg-[var(--surface)] px-4 text-[12.5px] font-medium text-[var(--ink-2)] transition-colors hover:bg-[var(--surface-2)]"
-                >
-                  إلغاء
-                </button>
-              </DialogClose>
-              <button
-                type="submit"
-                className="h-9 rounded-[10px] bg-[var(--ink)] px-4 text-[12.5px] font-semibold text-[var(--bg-soft)] transition-opacity hover:opacity-90"
-              >
-                حفظ الاسم
-              </button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
     </aside>
   );
 }

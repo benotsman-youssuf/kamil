@@ -12,6 +12,11 @@ import {
   LOCAL_ACCOUNT_NAME,
   normalizeAccountName,
 } from "@/lib/publish";
+import {
+  DEFAULT_SOUND_THEME,
+  isSoundThemeId,
+  type SoundThemeId,
+} from "@/lib/sound";
 
 export type ThemeMode = "light" | "dark" | "system";
 export type ToolbarMode = "fixed" | "floating";
@@ -27,6 +32,9 @@ export interface AppSettings {
   geminiModel: string;
   assistantEnabled: boolean;
   assistantWidth: number;
+  soundEnabled: boolean;
+  soundVolume: number;
+  soundTheme: SoundThemeId;
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -40,6 +48,9 @@ export const DEFAULT_SETTINGS: AppSettings = {
   geminiModel: DEFAULT_GEMINI_MODEL,
   assistantEnabled: true,
   assistantWidth: 360,
+  soundEnabled: true,
+  soundVolume: 0.55,
+  soundTheme: DEFAULT_SOUND_THEME,
 };
 
 export const EDITOR_FONTS = [
@@ -101,6 +112,18 @@ function loadSettings(): AppSettings {
         };
         merged.geminiModel = DEFAULT_GEMINI_MODEL;
         merged.accountName = normalizeAccountName(merged.accountName);
+        merged.soundEnabled =
+          typeof merged.soundEnabled === "boolean"
+            ? merged.soundEnabled
+            : DEFAULT_SETTINGS.soundEnabled;
+        merged.soundVolume =
+          typeof merged.soundVolume === "number" &&
+          Number.isFinite(merged.soundVolume)
+            ? Math.min(Math.max(merged.soundVolume, 0), 1)
+            : DEFAULT_SETTINGS.soundVolume;
+        merged.soundTheme = isSoundThemeId(merged.soundTheme)
+          ? merged.soundTheme
+          : DEFAULT_SOUND_THEME;
         return merged;
       }
     }

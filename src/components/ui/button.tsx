@@ -40,16 +40,19 @@ function Button({
   variant,
   size,
   asChild = false,
+  sound = true,
   ...props
 }: React.ComponentProps<"button"> &
   VariantProps<typeof buttonVariants> & {
     asChild?: boolean
+    sound?: boolean
   }) {
   const Comp = asChild ? Slot : "button"
 
   return (
     <Comp
       data-slot="button"
+      {...(sound ? { "data-ruido": "" } : {})}
       className={cn(buttonVariants({ variant, size, className }))}
       {...props}
     />

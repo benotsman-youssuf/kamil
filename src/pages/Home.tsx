@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { db } from "@/lib/db";
 import { EMPTY_DOC } from "@/lib/content-migration";
+import { playSound } from "@/lib/sound";
 
 const FEATURES = [
   {
@@ -113,6 +114,7 @@ export function Home() {
       navigate("/pages/1");
     } catch (err) {
       console.error("Error opening page:", err);
+      playSound("error", { emphasis: "subtle" });
       setError("حدث خطأ أثناء فتح المحرر، حاول مرة أخرى.");
     } finally {
       setLoading(false);
@@ -126,7 +128,13 @@ export function Home() {
     >
       <header className="sticky top-0 z-40 border-b border-border bg-background/85 backdrop-blur">
         <nav className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between px-5 sm:px-8">
-          <a href="#" className="flex items-center gap-2.5" aria-label="كمّل">
+          <a
+            href="#"
+            className="flex items-center gap-2.5"
+            aria-label="كمّل"
+            data-ruido=""
+            data-ruido-emphasis="subtle"
+          >
             <img
               src="/logo.png"
               alt=""
@@ -139,13 +147,28 @@ export function Home() {
           </a>
 
           <div className="hidden items-center gap-7 text-[13.5px] font-medium text-muted-foreground md:flex">
-            <a href="#features" className="transition-colors hover:text-foreground">
+            <a
+              href="#features"
+              data-ruido=""
+              data-ruido-emphasis="subtle"
+              className="transition-colors hover:text-foreground"
+            >
               المميزات
             </a>
-            <a href="#how" className="transition-colors hover:text-foreground">
+            <a
+              href="#how"
+              data-ruido=""
+              data-ruido-emphasis="subtle"
+              className="transition-colors hover:text-foreground"
+            >
               كيف يعمل
             </a>
-            <a href="#start" className="transition-colors hover:text-foreground">
+            <a
+              href="#start"
+              data-ruido=""
+              data-ruido-emphasis="subtle"
+              className="transition-colors hover:text-foreground"
+            >
               ابدأ الكتابة
             </a>
           </div>
@@ -296,16 +319,28 @@ export function Home() {
             كمّل
           </span>
           <div className="flex items-center gap-5">
-            <a href="#features" className="transition-colors hover:text-foreground">
+            <a
+              href="#features"
+              data-ruido=""
+              data-ruido-emphasis="subtle"
+              className="transition-colors hover:text-foreground"
+            >
               المميزات
             </a>
-            <a href="#how" className="transition-colors hover:text-foreground">
+            <a
+              href="#how"
+              data-ruido=""
+              data-ruido-emphasis="subtle"
+              className="transition-colors hover:text-foreground"
+            >
               كيف يعمل
             </a>
             <a
               href="https://github.com/benotsman-youssuf/kamil"
               target="_blank"
               rel="noopener noreferrer"
+              data-ruido=""
+              data-ruido-emphasis="subtle"
               className="transition-colors hover:text-foreground"
             >
               GitHub

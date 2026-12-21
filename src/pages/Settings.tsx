@@ -8,11 +8,26 @@ import {
   EyeOff,
   Loader2,
   RefreshCw,
+  UserRound,
 } from "lucide-react";
 import {
   pickCheapestGeminiModel,
   type GeminiModelInfo,
 } from "@/lib/assistant";
+import {
+  MAX_ACCOUNT_NAME_LENGTH,
+  normalizeAccountName,
+} from "@/lib/publish";
+import {
+  DEFAULT_SOUND_THEME,
+  SOUND_THEME_OPTIONS,
+  getSoundTheme,
+  isSoundThemeId,
+  playSound,
+  setSoundEnabled,
+  setSoundTheme,
+  unlockSound,
+} from "@/lib/sound";
 import {
   EDITOR_FONTS,
   HIGHLIGHT_COLORS,
@@ -30,10 +45,12 @@ function ToggleSwitch({
   checked,
   onChange,
   label,
+  sound = true,
 }: {
   checked: boolean;
   onChange: (checked: boolean) => void;
   label: string;
+  sound?: boolean;
 }) {
   return (
     <button
@@ -41,6 +58,7 @@ function ToggleSwitch({
       role="switch"
       aria-checked={checked}
       aria-label={label}
+      {...(sound ? { "data-ruido": "toggle", "data-ruido-emphasis": "subtle" } : {})}
       onClick={() => onChange(!checked)}
       className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors ${
         checked ? "bg-[var(--ink)]" : "bg-[var(--surface-2)]"
@@ -63,12 +81,14 @@ function SelectField({
   onChange,
   label,
   disabled = false,
+  sound = true,
 }: {
   value: string;
   options: SelectOption[];
   onChange: (value: string) => void;
   label: string;
   disabled?: boolean;
+  sound?: boolean;
 }) {
   const normalized = options.map((option) =>
     typeof option === "string"
@@ -81,6 +101,7 @@ function SelectField({
         aria-label={label}
         value={value}
         disabled={disabled}
+        {...(sound ? { "data-ruido": "" } : {})}
         onChange={(event) => onChange(event.target.value)}
         className="h-9 w-full appearance-none truncate rounded-[9px] border border-[var(--border)] bg-[var(--surface)] px-3 pl-8 text-right text-[12.5px] font-medium text-[var(--ink)] outline-none transition-colors hover:bg-[var(--surface-2)] disabled:cursor-not-allowed disabled:opacity-60"
       >
@@ -109,6 +130,13 @@ const TOOLBAR_OPTIONS: { value: ToolbarMode; label: string }[] = [
 export default function Settings() {
   const navigate = useNavigate();
   const { settings, updateSettings } = useSettings();
+  const [accountDraft, setAccountDraft] = useState(() =>
+    normalizeAccountName(settings.accountName)
+  );
+  const [accountNotice, setAccountNotice] = useState<{
+    kind: "ok" | "error";
+    text: string;
+  } | null>(null);
   const [showKey, setShowKey] = useState(false);
   const [, setModels] = useState<GeminiModelInfo[]>([]);
   const [tokenStatus, setTokenStatus] = useState<TokenStatus>("idle");
@@ -117,6 +145,55 @@ export default function Settings() {
   const debounceRef = useRef<number | null>(null);
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
+
+  useEffect(() => {
+    setAccountDraft(normalizeAccountName(settings.accountName));
+  }, [settings.accountName]);
+
+  const saveAccountName = () => {
+    const trimmed = accountDraft.replace(/\s+/g, " ").trim();
+    if (!trimmed) {
+      playSound("error", { emphasis: "subtle" });
+      setAccountNotice({ kind: "error", text: "أدخل اسمًا للحساب." });
+      return;
+    }
+    const nextName = normalizeAccountName(trimmed);
+    setAccountDraft(nextName);
+    if (nextName !== settings.accountName) {
+      updateSettings({ accountName: nextName });
+      playSound("success", { emphasis: "subtle" });
+      setAccountNotice({ kind: "ok", text: "تم حفظ اسم الحساب." });
+    } else {
+      setAccountNotice({ kind: "ok", text: "اسم الحساب محفوظ." });
+    }
+  };
+
+  const handleSoundToggle = (enabled: boolean) => {
+    updateSettings({ soundEnabled: enabled });
+    if (enabled) {
+      setSoundEnabled(true);
+      void unlockSound();
+      playSound("toggle");
+    } else {
+      setSoundEnabled(false);
+    }
+  };
+
+  const handleSoundThemeChange = (value: string) => {
+    const themeId = isSoundThemeId(value) ? value : DEFAULT_SOUND_THEME;
+    updateSettings({ soundTheme: themeId });
+    setSoundTheme(themeId);
+    playSound("select", {
+      theme: getSoundTheme(themeId),
+      emphasis: "subtle",
+    });
+  };
+
+  const previewVolume = () => {
+    if (settings.soundEnabled) {
+      playSound("select", { emphasis: "subtle" });
+    }
+  };
 
   const runTest = useCallback(
     async (rawToken: string) => {
@@ -344,6 +421,8 @@ export default function Settings() {
           </div>
           <button
             type="button"
+            data-ruido="close"
+            data-ruido-emphasis="subtle"
             onClick={handleBack}
             className="flex h-[34px] shrink-0 items-center gap-1.5 rounded-[9px] border border-[var(--border)] bg-[var(--surface)] px-2.5 text-[11.5px] text-[var(--ink-2)] transition-colors hover:bg-[var(--surface-2)] sm:px-3 sm:text-[12px]"
           >
@@ -353,6 +432,58 @@ export default function Settings() {
         </header>
 
         <main className="rounded-[18px] border border-[var(--border)] bg-[var(--surface)] px-4 py-1.5 sm:px-6">
+          <section className="flex flex-col gap-2.5 border-b border-[var(--border)] py-4">
+            <div className="text-right">
+              <h2 className="text-[13.5px] font-semibold text-[var(--ink)]">
+                الحساب
+              </h2>
+            </div>
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+              <div className="flex h-[42px] flex-1 items-center gap-2 rounded-[10px] border border-[var(--border)] bg-[var(--bg-soft)] px-3 transition-colors focus-within:border-[var(--border-strong)]">
+                <UserRound className="h-4 w-4 shrink-0 text-[var(--muted)]" />
+                <input
+                  id="account-name"
+                  aria-label="اسم الحساب"
+                  data-ruido=""
+                  value={accountDraft}
+                  onChange={(event) => {
+                    setAccountDraft(event.target.value);
+                    if (accountNotice) setAccountNotice(null);
+                  }}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter") {
+                      event.preventDefault();
+                      saveAccountName();
+                    }
+                  }}
+                  maxLength={MAX_ACCOUNT_NAME_LENGTH}
+                  placeholder="اسم الحساب"
+                  className="h-full min-w-0 flex-1 bg-transparent text-right text-[12.5px] text-[var(--ink)] outline-none placeholder:text-[var(--muted)]"
+                />
+              </div>
+              <button
+                type="button"
+                onClick={saveAccountName}
+                disabled={!accountDraft.trim()}
+                className="h-[42px] shrink-0 rounded-[10px] bg-[var(--ink)] px-4 text-[12.5px] font-semibold text-[var(--bg-soft)] transition-opacity hover:opacity-90 disabled:opacity-40"
+              >
+                حفظ الاسم
+              </button>
+            </div>
+            {accountNotice && (
+              <p
+                role={accountNotice.kind === "error" ? "alert" : "status"}
+                className={`text-right text-[11px] ${
+                  accountNotice.kind === "error"
+                    ? "text-[var(--destructive)]"
+                    : "text-[var(--accent)]"
+                }`}
+              >
+                {accountNotice.text}
+              </p>
+            )}
+          </section>
+
           <section className="flex flex-col gap-3 border-b border-[var(--border)] py-4">
             <div className="flex items-center justify-between gap-4">
               <div className="text-right">
@@ -378,22 +509,18 @@ export default function Settings() {
             </div>
 
             <div className="flex flex-col gap-1.5">
-              <label
-                htmlFor="gemini-key"
-                className="text-right text-[11px] text-[var(--muted)]"
-              >
-                مفتاح Google Gemini
-              </label>
               <div className="flex h-[42px] items-center gap-1 rounded-[10px] border border-[var(--border)] bg-[var(--bg-soft)] px-2.5 transition-colors focus-within:border-[var(--border-strong)]">
                 <input
                   id="gemini-key"
+                  aria-label="مفتاح Google Gemini"
+                  data-ruido=""
                   dir="ltr"
                   type={showKey ? "text" : "password"}
                   value={settings.geminiToken}
                   onChange={(event) =>
                     updateSettings({ geminiToken: event.target.value })
                   }
-                  placeholder="AIzaSy... أو AQ..."
+                  placeholder="مفتاح Google Gemini"
                   autoComplete="off"
                   spellCheck={false}
                   className="h-full min-w-0 flex-1 bg-transparent text-left text-[12px] text-[var(--ink-2)] outline-none placeholder:text-[var(--muted)]"
@@ -402,6 +529,8 @@ export default function Settings() {
                   type="button"
                   title={showKey ? "إخفاء المفتاح" : "إظهار المفتاح"}
                   aria-label={showKey ? "إخفاء المفتاح" : "إظهار المفتاح"}
+                  data-ruido="toggle"
+                  data-ruido-emphasis="subtle"
                   onClick={() => setShowKey((prev) => !prev)}
                   className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[var(--muted)] transition-colors hover:bg-[var(--surface-2)] hover:text-[var(--ink)]"
                 >
@@ -418,6 +547,8 @@ export default function Settings() {
                 </p>
                 <button
                   type="button"
+                  data-ruido=""
+                  data-ruido-emphasis="subtle"
                   onClick={handleManualTest}
                   disabled={!hasToken || tokenStatus === "testing"}
                   className="flex h-[28px] shrink-0 items-center gap-1.5 rounded-[8px] border border-[var(--border)] bg-[var(--surface)] px-2.5 text-[11px] font-medium text-[var(--ink-2)] transition-colors hover:bg-[var(--surface-2)] disabled:cursor-not-allowed disabled:opacity-50"
@@ -450,6 +581,64 @@ export default function Settings() {
               )}
             </div>
 
+          </section>
+
+          <section className="flex flex-col gap-3 border-b border-[var(--border)] py-4">
+            <div className="flex items-center justify-between gap-4">
+              <div className="text-right">
+                <h2 className="text-[13.5px] font-semibold text-[var(--ink)]">
+                  الأصوات
+                </h2>
+              </div>
+              <ToggleSwitch
+                label="تفعيل أصوات الواجهة"
+                checked={settings.soundEnabled}
+                sound={false}
+                onChange={handleSoundToggle}
+              />
+            </div>
+
+            {settings.soundEnabled && (
+              <>
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+                  <span className="text-[12.5px] text-[var(--ink-2)]">
+                    طابع الصوت
+                  </span>
+                  <SelectField
+                    label="طابع الصوت"
+                    value={settings.soundTheme}
+                    options={SOUND_THEME_OPTIONS}
+                    sound={false}
+                    onChange={handleSoundThemeChange}
+                  />
+                </div>
+
+                <div className="flex items-center gap-3">
+                  <span className="shrink-0 text-[12.5px] text-[var(--ink-2)]">
+                    مستوى الصوت
+                  </span>
+                  <input
+                    type="range"
+                    min={0}
+                    max={100}
+                    step={1}
+                    value={Math.round(settings.soundVolume * 100)}
+                    aria-label="مستوى الصوت"
+                    onChange={(event) =>
+                      updateSettings({
+                        soundVolume: Number(event.target.value) / 100,
+                      })
+                    }
+                    onPointerUp={previewVolume}
+                    onKeyUp={previewVolume}
+                    className="h-1.5 min-w-0 flex-1 cursor-pointer accent-[var(--accent)]"
+                  />
+                  <span className="w-10 shrink-0 text-left text-[11px] tabular-nums text-[var(--muted)]">
+                    {Math.round(settings.soundVolume * 100)}%
+                  </span>
+                </div>
+              </>
+            )}
           </section>
 
           <section className="flex flex-col gap-3 border-b border-[var(--border)] py-4">
@@ -494,6 +683,8 @@ export default function Settings() {
                     <button
                       key={color.value}
                       type="button"
+                      data-ruido="select"
+                      data-ruido-emphasis="subtle"
                       title={color.name}
                       aria-label={color.name}
                       aria-pressed={selected}
@@ -529,6 +720,8 @@ export default function Settings() {
                     <button
                       key={option.value}
                       type="button"
+                      data-ruido="select"
+                      data-ruido-emphasis="subtle"
                       onClick={() => updateSettings({ theme: option.value })}
                       className={`flex h-8 flex-1 items-center justify-center rounded-[7px] text-[11.5px] transition-colors ${
                         active
@@ -554,6 +747,8 @@ export default function Settings() {
                     <button
                       key={option.value}
                       type="button"
+                      data-ruido="select"
+                      data-ruido-emphasis="subtle"
                       onClick={() =>
                         updateSettings({ toolbarMode: option.value })
                       }

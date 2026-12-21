@@ -26,12 +26,18 @@ import {
   type PublishableDoc,
 } from "@/lib/publish";
 import { useSettings } from "@/lib/settings";
+import { playSound } from "@/lib/sound";
 
 interface PublishDialogProps {
   editor: Editor;
   pageTitle: string;
   pageId?: number;
+  triggerClassName?: string;
+  onOpenChange?: (open: boolean) => void;
 }
+
+const DEFAULT_TRIGGER_CLASS =
+  "h-[34px] items-center gap-1.5 rounded-[10px] border border-[var(--border)] bg-[var(--surface)] px-2 text-[13px] font-semibold text-[var(--ink-2)] transition-colors hover:bg-[var(--surface-2)] sm:gap-2 sm:px-3";
 
 interface PreparedArticle {
   title: string;
@@ -57,6 +63,8 @@ export function PublishDialog({
   editor,
   pageTitle,
   pageId,
+  triggerClassName = DEFAULT_TRIGGER_CLASS,
+  onOpenChange,
 }: PublishDialogProps) {
   const { settings } = useSettings();
   const [open, setOpen] = useState(false);
@@ -80,6 +88,7 @@ export function PublishDialog({
 
   const handleOpenChange = (nextOpen: boolean) => {
     setOpen(nextOpen);
+    onOpenChange?.(nextOpen);
     if (nextOpen) {
       setPublished(null);
       setError(null);
@@ -113,8 +122,10 @@ export function PublishDialog({
     if (!url) return;
     try {
       await navigator.clipboard.writeText(url);
+      playSound("success", { emphasis: "subtle" });
       showCopied();
     } catch {
+      playSound("error", { emphasis: "subtle" });
       setError("تعذر نسخ الرابط.");
     }
   };
@@ -168,7 +179,9 @@ export function PublishDialog({
           publishedAt: payload.publishedAt ?? new Date().toISOString(),
         });
       }
+      playSound("success", { emphasis: "strong" });
     } catch {
+      playSound("error");
       setError("تعذر نشر المقال. حاول مرة أخرى.");
     } finally {
       setLoading(false);
@@ -181,10 +194,12 @@ export function PublishDialog({
         <button
           type="button"
           title="نشر المقال"
-          className="flex h-[34px] items-center gap-1.5 rounded-[10px] border border-[var(--border)] bg-[var(--surface)] px-2 text-[13px] font-semibold text-[var(--ink-2)] transition-colors hover:bg-[var(--surface-2)] sm:gap-2 sm:px-3"
+          data-ruido="open"
+          data-ruido-emphasis="subtle"
+          className={`flex cursor-pointer items-center justify-center ${triggerClassName}`}
         >
           <Globe className="h-4 w-4" />
-          <span className="hidden sm:inline">نشر</span>
+          <span>نشر</span>
         </button>
       </DialogTrigger>
 
@@ -202,6 +217,8 @@ export function PublishDialog({
                 type="button"
                 title="إغلاق"
                 aria-label="إغلاق"
+                data-ruido="close"
+                data-ruido-emphasis="subtle"
                 className="absolute left-4 top-4 flex h-7 w-7 items-center justify-center rounded-lg text-[var(--muted)] transition-colors hover:bg-[var(--surface-2)] hover:text-[var(--ink)]"
               >
                 <X className="h-[15px] w-[15px]" />
@@ -246,6 +263,8 @@ export function PublishDialog({
                 href={published.path}
                 target="_blank"
                 rel="noopener noreferrer"
+                data-ruido=""
+                data-ruido-emphasis="subtle"
                 className="flex h-[38px] items-center justify-center rounded-[10px] bg-[var(--ink)] px-4 text-[12.5px] font-semibold text-[var(--bg-soft)] transition-opacity hover:opacity-90"
               >
                 فتح الصفحة العامة
@@ -253,6 +272,7 @@ export function PublishDialog({
               <Button
                 type="button"
                 variant="outline"
+                sound={false}
                 onClick={() => void copyLink(published.url)}
                 className="h-[38px] rounded-[10px] border-[var(--border)] bg-[var(--surface)] px-3.5 text-[12.5px] font-medium text-[var(--ink-2)] hover:bg-[var(--surface-2)]"
               >
@@ -279,6 +299,8 @@ export function PublishDialog({
                   type="button"
                   title="إغلاق"
                   aria-label="إغلاق"
+                  data-ruido="close"
+                  data-ruido-emphasis="subtle"
                   className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[var(--muted)] transition-colors hover:bg-[var(--surface-2)] hover:text-[var(--ink)]"
                 >
                   <X className="h-[15px] w-[15px]" />
@@ -347,6 +369,9 @@ export function PublishDialog({
                 <Button
                   type="button"
                   variant="ghost"
+                  sound={false}
+                  data-ruido="close"
+                  data-ruido-emphasis="subtle"
                   className="h-[38px] rounded-[10px] px-3 text-[12.5px] font-medium text-[var(--muted)] hover:bg-[var(--surface-2)]"
                 >
                   إلغاء

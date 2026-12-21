@@ -28,6 +28,7 @@ import { MoreHorizontal, Pin, Trash, Pencil, PinOff } from "lucide-react";
 import { useState } from "react";
 import { db, type Page } from "@/lib/db";
 import { buildPublicPath } from "@/lib/publish";
+import { playSound } from "@/lib/sound";
 import { toast } from "sonner";
 import { useNavigate, useParams } from "react-router-dom";
 
@@ -52,6 +53,7 @@ export function PageActions({ page, isActive }: PageActionsProps) {
             });
             toast.success(page.isPinned ? "تم إلغاء تثبيت الصفحة" : "تم تثبيت الصفحة");
         } catch (error) {
+            playSound("error", { emphasis: "subtle" });
             toast.error("حدث خطأ أثناء تحديث الصفحة");
         }
     };
@@ -74,6 +76,7 @@ export function PageActions({ page, isActive }: PageActionsProps) {
     const handleDelete = async () => {
         if (deleting) return;
         if (page.id === 1) {
+            playSound("error", { emphasis: "subtle" });
             toast.error("لا يمكن حذف الصفحة الرئيسية");
             setShowDeleteDialog(false);
             return;
@@ -91,6 +94,9 @@ export function PageActions({ page, isActive }: PageActionsProps) {
                 }
             }
             await db.pages.delete(page.id);
+            playSound("success", {
+                emphasis: isPublished ? "strong" : "subtle",
+            });
             toast.success(
                 isPublished
                     ? "تم حذف الصفحة والمقال المنشور"
@@ -104,6 +110,7 @@ export function PageActions({ page, isActive }: PageActionsProps) {
             }
         } catch {
             const message = "تعذر حذف الصفحة أو المقال المنشور. حاول مرة أخرى.";
+            playSound("error");
             setDeleteError(message);
             toast.error(message);
         } finally {
@@ -112,15 +119,18 @@ export function PageActions({ page, isActive }: PageActionsProps) {
     };
 
     const handleRename = async () => {
-        if (!newName.trim()) return;
+        const nextName = newName.trim();
+        if (!nextName) return;
         try {
             await db.pages.update(page.id, {
-                name: newName,
+                name: nextName,
                 updatedAt: new Date().toISOString(),
             });
+            playSound("success", { emphasis: "subtle" });
             toast.success("تم تغيير اسم الصفحة");
             setShowRenameDialog(false);
         } catch (error) {
+            playSound("error", { emphasis: "subtle" });
             toast.error("حدث خطأ أثناء تغيير الاسم");
         }
     };
@@ -132,22 +142,39 @@ export function PageActions({ page, isActive }: PageActionsProps) {
                     <button
                         type="button"
                         aria-label="خيارات الصفحة"
-                        className={`flex h-7 w-7 items-center justify-center rounded-lg text-[var(--muted)] transition-all hover:bg-[var(--surface-2)] ${isActive ? "opacity-100" : "opacity-0 group-hover:opacity-100"}`}
+                        data-ruido="open"
+                        data-ruido-emphasis="subtle"
+                        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[var(--muted)] transition-all hover:bg-[var(--surface-2)] xl:h-7 xl:w-7 ${isActive ? "opacity-100" : "opacity-70 xl:opacity-0 xl:group-hover:opacity-100 xl:group-focus-within:opacity-100"}`}
                     >
                         <MoreHorizontal className="h-4 w-4" />
                     </button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
-                    <DropdownMenuItem onClick={handleTogglePin} className="gap-2 cursor-pointer">
+                    <DropdownMenuItem
+                        data-ruido="toggle"
+                        data-ruido-emphasis="subtle"
+                        onClick={handleTogglePin}
+                        className="gap-2 cursor-pointer"
+                    >
                         {page.isPinned ? <PinOff className="h-4 w-4" /> : <Pin className="h-4 w-4" />}
                         {page.isPinned ? "إلغاء التثبيت" : "تثبيت"}
                     </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => setShowRenameDialog(true)} className="gap-2 cursor-pointer">
+                    <DropdownMenuItem
+                        data-ruido="open"
+                        data-ruido-emphasis="subtle"
+                        onClick={() => {
+                            setNewName(page.name);
+                            setShowRenameDialog(true);
+                        }}
+                        className="gap-2 cursor-pointer"
+                    >
                         <Pencil className="h-4 w-4" />
                         إعادة تسمية
                     </DropdownMenuItem>
                     <DropdownMenuSeparator />
                     <DropdownMenuItem
+                        data-ruido="open"
+                        data-ruido-emphasis="subtle"
                         onClick={() => {
                             setDeleteError(null);
                             setShowDeleteDialog(true);
@@ -219,33 +246,48 @@ export function PageActions({ page, isActive }: PageActionsProps) {
             </AlertDialog>
 
             <Dialog open={showRenameDialog} onOpenChange={setShowRenameDialog}>
-                <DialogContent>
-                    <DialogHeader>
-                        <DialogTitle>إعادة تسمية الصفحة</DialogTitle>
-                        <DialogDescription>
+                <DialogContent
+                    dir="rtl"
+                    className="max-w-[calc(100%-2rem)] gap-0 rounded-[18px] border-[var(--border)] bg-[var(--surface)] p-5 shadow-[0_24px_70px_rgba(24,25,22,0.18)] sm:max-w-[420px]"
+                >
+                    <DialogHeader className="gap-1 text-right">
+                        <DialogTitle className="text-right text-[17px] font-semibold text-[var(--ink)]">
+                            إعادة تسمية الصفحة
+                        </DialogTitle>
+                        <DialogDescription className="text-right text-xs leading-[1.65] text-[var(--muted)]">
                             أدخل الاسم الجديد للصفحة.
                         </DialogDescription>
                     </DialogHeader>
-                    <div className="grid gap-4 py-4">
+                    <div className="py-4">
+                        <label
+                            htmlFor="rename-page"
+                            className="mb-1.5 block text-right text-[11px] font-medium text-[var(--muted)]"
+                        >
+                            اسم الصفحة
+                        </label>
                         <Input
-                            id="name"
+                            id="rename-page"
                             value={newName}
+                            autoFocus
                             onChange={(e) => setNewName(e.target.value)}
-                            className="col-span-3"
+                            className="h-10 border-[var(--border)] bg-[var(--bg-soft)] text-right text-[13px] text-[var(--ink)]"
                             onKeyDown={(e) => e.key === "Enter" && handleRename()}
                         />
                     </div>
-                    <DialogFooter>
+                    <DialogFooter className="flex flex-row items-center justify-end gap-2">
                         <button
                             type="button"
-                            className="h-9 rounded-[10px] border border-[var(--border)] bg-[var(--surface)] px-4 text-[12.5px] font-medium text-[var(--ink-2)]"
+                            data-ruido="close"
+                            data-ruido-emphasis="subtle"
+                            className="h-9 rounded-[10px] border border-[var(--border)] bg-[var(--surface)] px-4 text-[12.5px] font-medium text-[var(--ink-2)] transition-colors hover:bg-[var(--surface-2)]"
                             onClick={() => setShowRenameDialog(false)}
                         >
                             إلغاء
                         </button>
                         <button
                             type="button"
-                            className="h-9 rounded-[10px] bg-[var(--ink)] px-4 text-[12.5px] font-semibold text-[var(--bg-soft)]"
+                            disabled={!newName.trim()}
+                            className="h-9 rounded-[10px] bg-[var(--ink)] px-4 text-[12.5px] font-semibold text-[var(--bg-soft)] transition-opacity hover:opacity-90 disabled:opacity-40"
                             onClick={handleRename}
                         >
                             حفظ

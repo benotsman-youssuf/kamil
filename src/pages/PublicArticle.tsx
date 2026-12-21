@@ -84,6 +84,8 @@ function TocList({
         <button
           key={`${heading.text}-${index}`}
           type="button"
+          data-ruido="select"
+          data-ruido-emphasis="subtle"
           onClick={() => onSelect(index)}
           className={`block w-full text-right text-[12.5px] leading-[1.75] transition-colors ${
             heading.level === 3 ? "pr-3" : ""
@@ -187,6 +189,7 @@ export default function PublicArticle() {
         </p>
         <Link
           to="/"
+          data-ruido=""
           className="mt-4 flex h-10 items-center rounded-lg bg-[var(--ink)] px-5 text-sm font-semibold text-[var(--bg-soft)] transition-opacity hover:opacity-90"
         >
           العودة إلى كمّل
@@ -205,6 +208,8 @@ export default function PublicArticle() {
       <header className="mx-auto flex h-16 w-full max-w-[1440px] items-center justify-between px-5 sm:px-8 lg:px-14">
         <Link
           to="/"
+          data-ruido=""
+          data-ruido-emphasis="subtle"
           className="flex items-center gap-2.5"
           aria-label="كمّل"
         >
@@ -223,6 +228,8 @@ export default function PublicArticle() {
           type="button"
           title={copied ? "تم النسخ" : "نسخ الرابط"}
           aria-label={copied ? "تم النسخ" : "نسخ الرابط"}
+          data-ruido="success"
+          data-ruido-emphasis="subtle"
           onClick={() => void copyLink()}
           className="flex h-8 items-center gap-1.5 rounded-lg px-2 text-[12px] font-medium text-[var(--ink-2)] transition-colors hover:bg-[var(--surface-2)]"
         >

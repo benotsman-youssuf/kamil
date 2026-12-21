@@ -134,6 +134,8 @@ function AlertDialogCancel({
 }: React.ComponentProps<typeof AlertDialogPrimitive.Cancel>) {
   return (
     <AlertDialogPrimitive.Cancel
+      data-ruido="close"
+      data-ruido-emphasis="subtle"
       className={cn(buttonVariants({ variant: "outline" }), className)}
       {...props}
     />

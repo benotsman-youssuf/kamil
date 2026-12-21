@@ -65,6 +65,9 @@ export function AlignToolbarButton({
         <button
           type="button"
           title="المحاذاة"
+          aria-label="المحاذاة"
+          data-ruido="open"
+          data-ruido-emphasis="subtle"
           className="flex h-8 items-center gap-1 rounded-lg px-2 text-[var(--ink-2)] transition-colors hover:bg-[var(--surface-2)]"
         >
           <IconValue className="h-4 w-4" />
