@@ -205,6 +205,7 @@
     // If there's a space in query, stop
     if (/\s/.test(q)) { closeDropdown(); return; }
 
+    activeInput = el;
     triggerStart = slashIdx;
     query = q;
     loadQuran().then(() => {
