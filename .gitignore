@@ -26,3 +26,10 @@ dist-ssr
 
 # Local sqlite db
 data/*.sqlite*
+
+# wrangler files
+.wrangler
+.dev.vars*
+!.dev.vars.example
+!.env.example
+.cloudflare/

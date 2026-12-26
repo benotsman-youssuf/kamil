@@ -1,6 +1,7 @@
 import { existsSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { handleApiRequest } from "./server/api";
+import { createApiHandler } from "./server/api";
+import { bunDbOps } from "./server/db";
 
 const port = Number(process.env.PORT ?? 3000);
 const distDir = resolve(import.meta.dir, "dist");
@@ -33,6 +34,8 @@ function serveStatic(pathname: string): Response {
     headers: { "content-type": "text/plain; charset=utf-8" },
   });
 }
+
+const handleApiRequest = createApiHandler(bunDbOps);
 
 const server = Bun.serve({
   port,

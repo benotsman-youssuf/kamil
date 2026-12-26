@@ -1,21 +1,15 @@
 import { Database } from "bun:sqlite";
 import { mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { PublishError } from "./errors";
 import {
   LOCAL_ACCOUNT_NAME,
   prepareArticleForPublish,
   slugifyName,
   slugifyTitle,
   type PublishableDoc,
+  type PublishedArticle,
 } from "../src/lib/publish";
-
-export interface PublishedArticle {
-  name: string;
-  slug: string;
-  title: string;
-  content: PublishableDoc;
-  publishedAt: string;
-}
 
 interface PublishedRow {
   name: string;
@@ -23,18 +17,6 @@ interface PublishedRow {
   title: string;
   content: string;
   published_at: string;
-}
-
-export class PublishError extends Error {
-  status: number;
-  code: string;
-
-  constructor(code: string, status = 400) {
-    super(code);
-    this.name = "PublishError";
-    this.status = status;
-    this.code = code;
-  }
 }
 
 const dbPath =
@@ -76,10 +58,10 @@ function rowToArticle(row: PublishedRow): PublishedArticle {
   };
 }
 
-export function getPublishedArticle(
+export async function getPublishedArticle(
   name: string,
   slug: string
-): PublishedArticle | null {
+): Promise<PublishedArticle | null> {
   const row = findBySlug.get(name, slug) as PublishedRow | null;
   if (!row) return null;
   try {
@@ -89,16 +71,19 @@ export function getPublishedArticle(
   }
 }
 
-export function deletePublishedArticle(name: string, slug: string): boolean {
+export async function deletePublishedArticle(
+  name: string,
+  slug: string
+): Promise<boolean> {
   const result = deleteBySlug.run(name, slug) as { changes?: number };
   return Boolean(result.changes && result.changes > 0);
 }
 
-export function createPublishedArticle(payload: {
+export async function createPublishedArticle(payload: {
   name?: unknown;
   title?: unknown;
   content?: unknown;
-}): PublishedArticle {
+}): Promise<PublishedArticle> {
   const nameInput =
     typeof payload.name === "string" && payload.name.trim()
       ? payload.name.trim()
@@ -139,3 +124,9 @@ export function createPublishedArticle(payload: {
 
   return create();
 }
+
+export const bunDbOps = {
+  getPublishedArticle,
+  deletePublishedArticle,
+  createPublishedArticle,
+};

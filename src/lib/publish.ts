@@ -21,6 +21,14 @@ export interface PublishableDoc {
   [key: string]: unknown;
 }
 
+export interface PublishedArticle {
+  name: string;
+  slug: string;
+  title: string;
+  content: PublishableDoc;
+  publishedAt: string;
+}
+
 export interface ArticleHeading {
   level: number;
   text: string;
