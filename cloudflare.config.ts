@@ -19,6 +19,7 @@ export default defineConfig({
 		env: {
 			DB: bindings.d1({
 				name: "kamil",
+				id: "e3f24378-51c8-418c-b7f5-cc1c17f9746e",
 			}),
 		},
 	},
