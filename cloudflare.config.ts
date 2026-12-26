@@ -13,6 +13,8 @@ export default defineConfig({
 			"nodejs_compat",
 		],
 		entrypoint: "./worker/index.ts",
+		domains: ["kamil.youssuf.site"],
+		workersDev: true,
 		assets: {
 			notFoundHandling: "single-page-application",
 		},
