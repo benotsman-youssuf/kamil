@@ -124,55 +124,62 @@
     return { text: el.textContent || '', cursor };
   }
 
-  function setSelection(el, value, cursorPos) {
-    if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') {
-      el.value = value;
-      el.selectionStart = el.selectionEnd = cursorPos;
-      el.dispatchEvent(new Event('input', { bubbles: true }));
-      return;
-    }
-    // contenteditable: rebuild text
-    el.textContent = value;
-    // place cursor
-    const range = document.createRange();
-    const sel = window.getSelection();
-    // walk to cursorPos
-    let node = el.firstChild;
-    let offset = cursorPos;
-    // simple: set caret at end-ish
-    try {
-      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, null);
-      let cur = 0;
-      let targetNode = null;
-      let targetOff = 0;
-      while (walker.nextNode()) {
-        const n = walker.currentNode;
-        if (cur + n.length >= offset) {
-          targetNode = n;
-          targetOff = offset - cur;
-          break;
-        }
-        cur += n.length;
-      }
-      if (targetNode) {
-        range.setStart(targetNode, Math.min(targetOff, targetNode.length));
-        range.collapse(true);
-        sel.removeAllRanges();
-        sel.addRange(range);
-      }
-    } catch (e) {}
-  }
 
   function selectResult(idx) {
     const v = results[idx];
     if (!v || !activeEl) return;
     const verseText = (v.textTashkeel || v.textNoTashkeel) + ' \uFD3F' + v.surah + ':' + v.aya + '\uFD3E';
-    const { text, cursor } = getTextAndCursor(activeEl);
-    const before = text.slice(0, triggerStart);
-    const after = text.slice(cursor);
-    const newValue = before + verseText + ' ' + after;
-    const newCursor = before.length + verseText.length + 1;
-    setSelection(activeEl, newValue, newCursor);
+    const el = activeEl;
+    const isInput = el.tagName === 'INPUT' || el.tagName === 'TEXTAREA';
+
+    if (isInput) {
+      const { text, cursor } = getTextAndCursor(el);
+      const before = text.slice(0, triggerStart);
+      const after = text.slice(cursor);
+      el.value = before + verseText + ' ' + after;
+      el.selectionStart = el.selectionEnd = before.length + verseText.length + 1;
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+    } else {
+      // contenteditable (Tiptap, Lexical, Slate, Quill, ProseMirror, etc.)
+      // Use execCommand which routes through the editor's input pipeline.
+      try {
+        const sel = window.getSelection();
+        if (sel && sel.rangeCount) {
+          const range = sel.getRangeAt(0);
+          const preRange = document.createRange();
+          preRange.selectNodeContents(el);
+          preRange.setEnd(range.startContainer, range.startOffset);
+          const curOffset = preRange.toString().length;
+          // select trigger text
+          function nodeAtOffset(root, off) {
+            const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
+            let cur = 0, node = null, noff = 0;
+            while (walker.nextNode()) {
+              const n = walker.currentNode;
+              if (cur + n.length >= off) { node = n; noff = off - cur; break; }
+              cur += n.length;
+            }
+            return { node, offset: noff };
+          }
+          const s = nodeAtOffset(el, triggerStart);
+          const e = nodeAtOffset(el, curOffset);
+          if (s.node && e.node) {
+            const r = document.createRange();
+            r.setStart(s.node, s.offset);
+            r.setEnd(e.node, e.offset);
+            sel.removeAllRanges();
+            sel.addRange(r);
+            document.execCommand('delete', false, null);
+          }
+        }
+        document.execCommand('insertText', false, verseText + ' ');
+      } catch (err) {
+        console.warn('[Kamil] insert failed', err);
+        // fallback
+        el.textContent = (el.textContent || '').slice(0, triggerStart) + verseText + ' ' + (el.textContent || '').slice(triggerStart + (query || '').length + 1);
+      }
+    }
     closeDropdown();
     activeEl.focus();
   }
